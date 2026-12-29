@@ -22,7 +22,11 @@ const VAR_CALCULATION: &str = include_str!("../../../examples/var_calculation.fi
 /// Lower, optimise, and validate a source string into a runnable IR program.
 fn build(source: &str) -> IrProgram {
     let parsed = parse_str(source);
-    assert!(parsed.errors.is_empty(), "parse errors: {:?}", parsed.errors);
+    assert!(
+        parsed.errors.is_empty(),
+        "parse errors: {:?}",
+        parsed.errors
+    );
     let types = check(&parsed.items);
     assert!(types.errors.is_empty(), "type errors: {:?}", types.errors);
     let mut prog = lower(&parsed.items, &types).expect("lower");
@@ -48,10 +52,7 @@ fn option_pricing_jit_matches_native() {
     let jit = jit_run_f64(&build(OPTION_PRICING));
     let native = black_scholes(105.0, 100.0, 0.20, 0.05, 0.5, OptionType::Call);
     let drift = (jit - native).abs();
-    assert!(
-        drift < 1e-9,
-        "JIT={jit} vs native={native}, drift={drift}"
-    );
+    assert!(drift < 1e-9, "JIT={jit} vs native={native}, drift={drift}");
 }
 
 #[test]
@@ -61,10 +62,7 @@ fn bond_portfolio_jit_matches_native() {
     let b = bond_price(10000.0, 0.03, 0.035, 20);
     let native = a + b;
     let drift = (jit - native).abs();
-    assert!(
-        drift < 1e-6,
-        "JIT={jit} vs native={native}, drift={drift}"
-    );
+    assert!(drift < 1e-6, "JIT={jit} vs native={native}, drift={drift}");
 }
 
 #[test]
@@ -77,10 +75,7 @@ fn var_calculation_jit_matches_native() {
     let move_size = 0.20 * 1.645;
     let native = (1000.0 * delta) * move_size;
     let drift = (jit - native).abs();
-    assert!(
-        drift < 1e-6,
-        "JIT={jit} vs native={native}, drift={drift}"
-    );
+    assert!(drift < 1e-6, "JIT={jit} vs native={native}, drift={drift}");
 }
 
 #[test]

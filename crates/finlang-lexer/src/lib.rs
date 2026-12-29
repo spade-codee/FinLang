@@ -289,7 +289,7 @@ impl std::fmt::Display for Token {
 /// string escapes and numeric parsing at that point.
 #[derive(Logos, Debug, Clone, PartialEq)]
 #[logos(skip r"[ \t\r\n]+")] // whitespace
-#[logos(skip r"//[^\n]*")]   // line comments
+#[logos(skip r"//[^\n]*")] // line comments
 enum LogosToken {
     // ---- Multi-char operators (must come before single-char prefixes) --------
     #[token("==")]
@@ -587,10 +587,7 @@ pub fn tokenize(source: &str) -> Vec<Spanned<Token>> {
                 // Logos emits () for unrecognised input.  We extract the
                 // offending character for a diagnostic; the span is always at
                 // least one byte wide.
-                let bad_char = source[span.clone()]
-                    .chars()
-                    .next()
-                    .unwrap_or('\x00');
+                let bad_char = source[span.clone()].chars().next().unwrap_or('\x00');
                 Token::LexError(format!(
                     "unexpected character '{bad_char}' at byte {}",
                     span.start

@@ -106,7 +106,11 @@ fn fmt_inst(inst: &Inst) -> String {
             Some(v) => format!("return {}", fmt_value(*v)),
             None => "return".to_owned(),
         },
-        Inst::Branch { cond, then_block, else_block } => {
+        Inst::Branch {
+            cond,
+            then_block,
+            else_block,
+        } => {
             format!(
                 "branch {} ? {} : {}",
                 fmt_value(*cond),

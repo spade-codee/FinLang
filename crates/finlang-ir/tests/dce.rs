@@ -3,7 +3,7 @@
 //! Programs are hand-constructed directly in IR so the tests don't drag in
 //! the lowering pipeline.
 
-use finlang_ir::ir::{BasicBlock, BlockId, IrFunction, IrProgram, IrType, Inst, ValueId};
+use finlang_ir::ir::{BasicBlock, BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
 use finlang_ir::opt::dce;
 use finlang_ir::validate_ssa;
 use finlang_parser::ast::BinOpKind;
@@ -24,7 +24,10 @@ fn make_program(insts: Vec<Inst>) -> IrProgram {
             name: "test".to_owned(),
             params: vec![],
             return_ty: IrType::F64,
-            blocks: vec![BasicBlock { id: BlockId(0), insts }],
+            blocks: vec![BasicBlock {
+                id: BlockId(0),
+                insts,
+            }],
             entry: BlockId(0),
             value_types,
         }],
@@ -45,8 +48,14 @@ fn dce_removes_unused_let() {
     let v0 = ValueId(0);
     let v1 = ValueId(1);
     let mut prog = make_program(vec![
-        Inst::ConstF64 { dst: v0, value: 1.0 },
-        Inst::ConstF64 { dst: v1, value: 2.0 },
+        Inst::ConstF64 {
+            dst: v0,
+            value: 1.0,
+        },
+        Inst::ConstF64 {
+            dst: v1,
+            value: 2.0,
+        },
         Inst::Return { value: Some(v0) },
     ]);
     assert_eq!(block_inst_count(&prog), 3);
@@ -79,14 +88,23 @@ fn dce_keeps_values_used_by_calls() {
     let v2 = ValueId(2);
     let v3 = ValueId(3);
     let mut prog = make_program(vec![
-        Inst::ConstF64 { dst: v0, value: 1.0 },
-        Inst::ConstF64 { dst: v1, value: 2.0 },
+        Inst::ConstF64 {
+            dst: v0,
+            value: 1.0,
+        },
+        Inst::ConstF64 {
+            dst: v1,
+            value: 2.0,
+        },
         Inst::Call {
             dst: Some(v2),
             callee: "finlang_discount_factor".to_owned(),
             args: vec![v0, v1],
         },
-        Inst::ConstF64 { dst: v3, value: 99.0 },
+        Inst::ConstF64 {
+            dst: v3,
+            value: 99.0,
+        },
         Inst::Return { value: Some(v3) },
     ]);
 
@@ -118,10 +136,26 @@ fn dce_cascades_through_chain() {
     let v2 = ValueId(2);
     let v3 = ValueId(3);
     let mut prog = make_program(vec![
-        Inst::ConstF64 { dst: v0, value: 1.0 },
-        Inst::BinOp { dst: v1, op: BinOpKind::Add, lhs: v0, rhs: v0 },
-        Inst::BinOp { dst: v2, op: BinOpKind::Mul, lhs: v1, rhs: v1 },
-        Inst::ConstF64 { dst: v3, value: 5.0 },
+        Inst::ConstF64 {
+            dst: v0,
+            value: 1.0,
+        },
+        Inst::BinOp {
+            dst: v1,
+            op: BinOpKind::Add,
+            lhs: v0,
+            rhs: v0,
+        },
+        Inst::BinOp {
+            dst: v2,
+            op: BinOpKind::Mul,
+            lhs: v1,
+            rhs: v1,
+        },
+        Inst::ConstF64 {
+            dst: v3,
+            value: 5.0,
+        },
         Inst::Return { value: Some(v3) },
     ]);
     assert_eq!(block_inst_count(&prog), 5);
@@ -148,12 +182,34 @@ fn dce_preserves_ssa_validity_on_realistic_program() {
     let v4 = ValueId(4);
     let v5 = ValueId(5);
     let mut prog = make_program(vec![
-        Inst::ConstF64 { dst: v0, value: 10.0 },
-        Inst::ConstF64 { dst: v1, value: 20.0 },
-        Inst::BinOp { dst: v2, op: BinOpKind::Add, lhs: v0, rhs: v1 },
-        Inst::ConstF64 { dst: v3, value: 7.0 }, // unused
-        Inst::ConstF64 { dst: v4, value: 3.0 }, // unused
-        Inst::BinOp { dst: v5, op: BinOpKind::Mul, lhs: v2, rhs: v0 },
+        Inst::ConstF64 {
+            dst: v0,
+            value: 10.0,
+        },
+        Inst::ConstF64 {
+            dst: v1,
+            value: 20.0,
+        },
+        Inst::BinOp {
+            dst: v2,
+            op: BinOpKind::Add,
+            lhs: v0,
+            rhs: v1,
+        },
+        Inst::ConstF64 {
+            dst: v3,
+            value: 7.0,
+        }, // unused
+        Inst::ConstF64 {
+            dst: v4,
+            value: 3.0,
+        }, // unused
+        Inst::BinOp {
+            dst: v5,
+            op: BinOpKind::Mul,
+            lhs: v2,
+            rhs: v0,
+        },
         Inst::Return { value: Some(v5) },
     ]);
 

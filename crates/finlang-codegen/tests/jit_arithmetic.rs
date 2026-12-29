@@ -7,7 +7,7 @@
 mod common;
 
 use finlang_codegen::{JitEngine, ScalarValue};
-use finlang_ir::{BasicBlock, BlockId, IrFunction, IrProgram, IrType, Inst, ValueId};
+use finlang_ir::{BasicBlock, BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -42,7 +42,10 @@ fn make_program(return_ty: IrType, insts: Vec<Inst>) -> IrProgram {
         }
     }
 
-    let bb = BasicBlock { id: BlockId(0), insts };
+    let bb = BasicBlock {
+        id: BlockId(0),
+        insts,
+    };
     let func = IrFunction {
         name: "__main__".to_owned(),
         params: vec![],
@@ -51,7 +54,9 @@ fn make_program(return_ty: IrType, insts: Vec<Inst>) -> IrProgram {
         entry: BlockId(0),
         value_types,
     };
-    IrProgram { functions: vec![func] }
+    IrProgram {
+        functions: vec![func],
+    }
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
@@ -60,15 +65,23 @@ fn make_program(return_ty: IrType, insts: Vec<Inst>) -> IrProgram {
 fn jit_f64_add() {
     // 5.0 + 3.0 = 8.0
     let insts = vec![
-        Inst::ConstF64 { dst: ValueId(0), value: 5.0 },
-        Inst::ConstF64 { dst: ValueId(1), value: 3.0 },
+        Inst::ConstF64 {
+            dst: ValueId(0),
+            value: 5.0,
+        },
+        Inst::ConstF64 {
+            dst: ValueId(1),
+            value: 3.0,
+        },
         Inst::BinOp {
             dst: ValueId(2),
             op: finlang_parser::ast::BinOpKind::Add,
             lhs: ValueId(0),
             rhs: ValueId(1),
         },
-        Inst::Return { value: Some(ValueId(2)) },
+        Inst::Return {
+            value: Some(ValueId(2)),
+        },
     ];
     let prog = make_program(IrType::F64, insts);
     let mut engine = JitEngine::new().expect("JitEngine::new");
@@ -81,15 +94,23 @@ fn jit_f64_add() {
 fn jit_f64_mul() {
     // 0.1 * 2.0 = 0.2
     let insts = vec![
-        Inst::ConstF64 { dst: ValueId(0), value: 0.1 },
-        Inst::ConstF64 { dst: ValueId(1), value: 2.0 },
+        Inst::ConstF64 {
+            dst: ValueId(0),
+            value: 0.1,
+        },
+        Inst::ConstF64 {
+            dst: ValueId(1),
+            value: 2.0,
+        },
         Inst::BinOp {
             dst: ValueId(2),
             op: finlang_parser::ast::BinOpKind::Mul,
             lhs: ValueId(0),
             rhs: ValueId(1),
         },
-        Inst::Return { value: Some(ValueId(2)) },
+        Inst::Return {
+            value: Some(ValueId(2)),
+        },
     ];
     let prog = make_program(IrType::F64, insts);
     let mut engine = JitEngine::new().expect("JitEngine::new");
@@ -109,8 +130,13 @@ fn jit_f64_mul() {
 fn jit_i64_return() {
     // Return the integer 7.
     let insts = vec![
-        Inst::ConstI64 { dst: ValueId(0), value: 7 },
-        Inst::Return { value: Some(ValueId(0)) },
+        Inst::ConstI64 {
+            dst: ValueId(0),
+            value: 7,
+        },
+        Inst::Return {
+            value: Some(ValueId(0)),
+        },
     ];
     let prog = make_program(IrType::I64, insts);
     let mut engine = JitEngine::new().expect("JitEngine::new");
@@ -123,22 +149,33 @@ fn jit_i64_return() {
 fn jit_f64_sub_and_div() {
     // (10.0 - 4.0) / 2.0 = 3.0
     let insts = vec![
-        Inst::ConstF64 { dst: ValueId(0), value: 10.0 },
-        Inst::ConstF64 { dst: ValueId(1), value: 4.0 },
+        Inst::ConstF64 {
+            dst: ValueId(0),
+            value: 10.0,
+        },
+        Inst::ConstF64 {
+            dst: ValueId(1),
+            value: 4.0,
+        },
         Inst::BinOp {
             dst: ValueId(2),
             op: finlang_parser::ast::BinOpKind::Sub,
             lhs: ValueId(0),
             rhs: ValueId(1),
         },
-        Inst::ConstF64 { dst: ValueId(3), value: 2.0 },
+        Inst::ConstF64 {
+            dst: ValueId(3),
+            value: 2.0,
+        },
         Inst::BinOp {
             dst: ValueId(4),
             op: finlang_parser::ast::BinOpKind::Div,
             lhs: ValueId(2),
             rhs: ValueId(3),
         },
-        Inst::Return { value: Some(ValueId(4)) },
+        Inst::Return {
+            value: Some(ValueId(4)),
+        },
     ];
     let prog = make_program(IrType::F64, insts);
     let mut engine = JitEngine::new().expect("JitEngine::new");
@@ -151,9 +188,17 @@ fn jit_f64_sub_and_div() {
 fn jit_cast_int_to_float() {
     // (i64)3 cast to f64 = 3.0
     let insts = vec![
-        Inst::ConstI64 { dst: ValueId(0), value: 3 },
-        Inst::CastIntToFloat { dst: ValueId(1), src: ValueId(0) },
-        Inst::Return { value: Some(ValueId(1)) },
+        Inst::ConstI64 {
+            dst: ValueId(0),
+            value: 3,
+        },
+        Inst::CastIntToFloat {
+            dst: ValueId(1),
+            src: ValueId(0),
+        },
+        Inst::Return {
+            value: Some(ValueId(1)),
+        },
     ];
     let prog = make_program(IrType::F64, insts);
     let mut engine = JitEngine::new().expect("JitEngine::new");
@@ -166,15 +211,23 @@ fn jit_cast_int_to_float() {
 fn jit_i64_add() {
     // 100 + 23 = 123
     let insts = vec![
-        Inst::ConstI64 { dst: ValueId(0), value: 100 },
-        Inst::ConstI64 { dst: ValueId(1), value: 23 },
+        Inst::ConstI64 {
+            dst: ValueId(0),
+            value: 100,
+        },
+        Inst::ConstI64 {
+            dst: ValueId(1),
+            value: 23,
+        },
         Inst::BinOp {
             dst: ValueId(2),
             op: finlang_parser::ast::BinOpKind::Add,
             lhs: ValueId(0),
             rhs: ValueId(1),
         },
-        Inst::Return { value: Some(ValueId(2)) },
+        Inst::Return {
+            value: Some(ValueId(2)),
+        },
     ];
     let prog = make_program(IrType::I64, insts);
     let mut engine = JitEngine::new().expect("JitEngine::new");

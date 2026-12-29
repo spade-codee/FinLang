@@ -19,10 +19,15 @@ fn two_lets_first_malformed() {
         "expected at least one error, got none"
     );
     // `y` should still appear in items
-    let has_y = result.items.iter().any(|item| {
-        matches!(item, finlang_parser::ast::Item::LetDecl { name, .. } if name == "y")
-    });
-    assert!(has_y, "expected `let y = 5` to be recovered; items = {:?}", result.items);
+    let has_y = result
+        .items
+        .iter()
+        .any(|item| matches!(item, finlang_parser::ast::Item::LetDecl { name, .. } if name == "y"));
+    assert!(
+        has_y,
+        "expected `let y = 5` to be recovered; items = {:?}",
+        result.items
+    );
 }
 
 /// `let x = 5 + ; let y = 10 + ; let z = 15`
@@ -38,17 +43,25 @@ fn three_lets_two_malformed() {
         result.errors.len(),
         result.errors
     );
-    let has_z = result.items.iter().any(|item| {
-        matches!(item, finlang_parser::ast::Item::LetDecl { name, .. } if name == "z")
-    });
-    assert!(has_z, "expected `let z = 15` to be recovered; items = {:?}", result.items);
+    let has_z = result
+        .items
+        .iter()
+        .any(|item| matches!(item, finlang_parser::ast::Item::LetDecl { name, .. } if name == "z"));
+    assert!(
+        has_z,
+        "expected `let z = 15` to be recovered; items = {:?}",
+        result.items
+    );
 }
 
 /// An empty token stream (just EOF) produces no items and no errors.
 #[test]
 fn empty_source() {
     let result = parse_str("");
-    assert!(result.errors.is_empty(), "empty source should have no errors");
+    assert!(
+        result.errors.is_empty(),
+        "empty source should have no errors"
+    );
     assert!(result.items.is_empty(), "empty source should have no items");
 }
 
@@ -69,15 +82,20 @@ fn only_lex_errors_no_panic() {
 fn chained_cmp_with_more_code() {
     let result = parse_str("let a = 1\nlet bad = a < b < c\nlet z = 99");
     assert!(
-        result.errors.iter().any(|e| matches!(
-            e,
-            finlang_parser::ParseError::ChainedComparison { .. }
-        )),
+        result
+            .errors
+            .iter()
+            .any(|e| matches!(e, finlang_parser::ParseError::ChainedComparison { .. })),
         "expected ChainedComparison error"
     );
     // `z` should still be parsed
-    let has_z = result.items.iter().any(|item| {
-        matches!(item, finlang_parser::ast::Item::LetDecl { name, .. } if name == "z")
-    });
-    assert!(has_z, "expected `let z = 99` to survive; items = {:?}", result.items);
+    let has_z = result
+        .items
+        .iter()
+        .any(|item| matches!(item, finlang_parser::ast::Item::LetDecl { name, .. } if name == "z"));
+    assert!(
+        has_z,
+        "expected `let z = 99` to survive; items = {:?}",
+        result.items
+    );
 }

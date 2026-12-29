@@ -8,20 +8,38 @@
 
 use finlang_parser::ast::Item;
 use finlang_types::stdlib_sigs::{lookup_stdlib, stdlib_names};
-use tower_lsp::lsp_types::{CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind};
+use tower_lsp::lsp_types::{
+    CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind,
+};
 
 use crate::analyze::Analysis;
 
 /// All reserved keywords offered by completion.
 const KEYWORDS: &[&str] = &[
-    "let", "fn", "if", "else", "match", "for", "in", "return", "as",
-    "true", "false", "portfolio",
+    "let",
+    "fn",
+    "if",
+    "else",
+    "match",
+    "for",
+    "in",
+    "return",
+    "as",
+    "true",
+    "false",
+    "portfolio",
 ];
 
 /// All built-in financial / scalar type names.
 const TYPE_NAMES: &[&str] = &[
-    "price", "rate", "notional", "date", "years", "basis_points",
-    "bool", "int",
+    "price",
+    "rate",
+    "notional",
+    "date",
+    "years",
+    "basis_points",
+    "bool",
+    "int",
 ];
 
 /// Literal-constant identifiers (`Call`, `Put`).

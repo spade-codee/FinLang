@@ -206,18 +206,14 @@ impl TypeError {
                 );
 
                 let mut labels = vec![
-                    Label::primary((), lhs_span.start..lhs_span.end)
-                        .with_message(lhs.to_string()),
+                    Label::primary((), lhs_span.start..lhs_span.end).with_message(lhs.to_string()),
                     Label::secondary((), rhs_span.start..rhs_span.end)
                         .with_message(rhs.to_string()),
                 ];
 
                 // Suggest multiplication for the most common mistake.
                 let mut notes = Vec::new();
-                if *op == BinOpKind::Add
-                    && *lhs == FinType::Price
-                    && *rhs == FinType::Rate
-                {
+                if *op == BinOpKind::Add && *lhs == FinType::Price && *rhs == FinType::Rate {
                     notes.push(
                         "hint: did you mean to multiply? \
                          `spot * vol` gives `price`"
@@ -299,9 +295,8 @@ impl TypeError {
             } => Diagnostic::error()
                 .with_code("E006")
                 .with_message("if branches have incompatible types")
-                .with_labels(vec![Label::primary((), span.start..span.end).with_message(
-                    format!("then: `{then_ty}`, else: `{else_ty}`"),
-                )]),
+                .with_labels(vec![Label::primary((), span.start..span.end)
+                    .with_message(format!("then: `{then_ty}`, else: `{else_ty}`"))]),
 
             TypeError::IfConditionNotBool { found, span } => Diagnostic::error()
                 .with_code("E007")
@@ -312,8 +307,9 @@ impl TypeError {
             TypeError::InvalidCast { from, to, span } => Diagnostic::error()
                 .with_code("E008")
                 .with_message(format!("invalid cast from `{from}` to `{to}`"))
-                .with_labels(vec![Label::primary((), span.start..span.end)
-                    .with_message("cast not permitted")]),
+                .with_labels(vec![
+                    Label::primary((), span.start..span.end).with_message("cast not permitted")
+                ]),
 
             TypeError::UnresolvedLiteralType { span } => Diagnostic::error()
                 .with_code("E009")

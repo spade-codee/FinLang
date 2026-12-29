@@ -95,6 +95,18 @@ pub fn parse_str(source: &str) -> ParseResult {
 
 // ── Parser state ──────────────────────────────────────────────────────────────
 
+/// How deeply expressions may nest in the source. Bounds the parser's own
+/// recursion.
+const MAX_NESTING: usize = 64;
+
+/// Tallest expression tree the parser produces. Bounds every later pass, since
+/// they all walk the tree recursively. It is separate from [`MAX_NESTING`]
+/// because `a + b + c + ...` adds a level per operator without nesting.
+///
+/// Without these limits a small hostile or generated file overflows the stack
+/// and aborts the compiler or the language server.
+const MAX_TREE_HEIGHT: usize = 256;
+
 /// Recursive-descent parser state.
 ///
 /// Holds a shared reference to the token slice and a cursor index.  No heap
@@ -104,6 +116,10 @@ struct Parser<'a> {
     tokens: &'a [Spanned<Token>],
     cursor: usize,
     errors: Vec<ParseError>,
+    /// Expressions currently being parsed, outermost first.
+    nesting: usize,
+    /// Height of the tallest tree built since the innermost [`Parser::measured`].
+    height: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -112,6 +128,8 @@ impl<'a> Parser<'a> {
             tokens,
             cursor: 0,
             errors: Vec::new(),
+            nesting: 0,
+            height: 0,
         }
     }
 
@@ -277,12 +295,10 @@ impl<'a> Parser<'a> {
 
         while !self.is_eof() {
             match self.peek() {
-                Token::Fn => {
-                    match self.parse_fn_def() {
-                        Some(item) => items.push(item),
-                        None => self.skip_to_item_boundary(),
-                    }
-                }
+                Token::Fn => match self.parse_fn_def() {
+                    Some(item) => items.push(item),
+                    None => self.skip_to_item_boundary(),
+                },
                 Token::Portfolio => {
                     // Disambiguate: `portfolio NAME { … }` is a PortfolioDef;
                     // a bare `portfolio` used as an expression (e.g. the
@@ -308,12 +324,10 @@ impl<'a> Parser<'a> {
                         }
                     }
                 }
-                Token::Let => {
-                    match self.parse_let_decl() {
-                        Some(item) => items.push(item),
-                        None => self.skip_to_item_boundary(),
-                    }
-                }
+                Token::Let => match self.parse_let_decl() {
+                    Some(item) => items.push(item),
+                    None => self.skip_to_item_boundary(),
+                },
                 Token::LexError(msg) => {
                     let span = self.current_span();
                     self.errors.push(ParseError::LexErrorBubbled {
@@ -400,8 +414,12 @@ impl<'a> Parser<'a> {
                             // recover: skip to next leg or closing brace
                             loop {
                                 match self.peek() {
-                                    Token::Long | Token::Short | Token::RBrace | Token::Eof => break,
-                                    _ => { self.advance(); }
+                                    Token::Long | Token::Short | Token::RBrace | Token::Eof => {
+                                        break
+                                    }
+                                    _ => {
+                                        self.advance();
+                                    }
                                 }
                             }
                         }
@@ -630,10 +648,7 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        let end = value
-            .as_ref()
-            .map(|e| e.span())
-            .unwrap_or(start);
+        let end = value.as_ref().map(|e| e.span()).unwrap_or(start);
         let span = start.merge(end);
         Some(ast::Stmt::Return(value, span))
     }
@@ -670,7 +685,37 @@ impl<'a> Parser<'a> {
     //   9. primary
 
     fn parse_expr(&mut self) -> Option<ast::Expr> {
-        self.parse_or()
+        if self.nesting >= MAX_NESTING {
+            return self.too_complex();
+        }
+        self.nesting += 1;
+        let (expr, height) = self.measured(Self::parse_or);
+        self.nesting -= 1;
+        self.grow(height)?;
+        expr
+    }
+
+    /// Run `parse` and also return the height of the tree it built.
+    fn measured<T>(&mut self, parse: impl FnOnce(&mut Self) -> T) -> (T, usize) {
+        let outer = std::mem::take(&mut self.height);
+        let result = parse(self);
+        (result, std::mem::replace(&mut self.height, outer))
+    }
+
+    /// Record a node placed above a tree of `below` levels.
+    fn grow(&mut self, below: usize) -> Option<()> {
+        self.height = self.height.max(below + 1);
+        if self.height > MAX_TREE_HEIGHT {
+            return self.too_complex();
+        }
+        Some(())
+    }
+
+    /// Report an expression over the size limits, once per expression.
+    fn too_complex<T>(&mut self) -> Option<T> {
+        let span = self.current_span();
+        self.errors.push(ParseError::ExpressionTooComplex { span });
+        None
     }
 
     /// Level 1: `||`
@@ -679,6 +724,7 @@ impl<'a> Parser<'a> {
         while self.peek() == &Token::OrOr {
             self.advance();
             let rhs = self.parse_and()?;
+            self.grow(self.height)?;
             let span = lhs.span().merge(rhs.span());
             lhs = ast::Expr::BinOp {
                 op: ast::BinOpKind::Or,
@@ -696,6 +742,7 @@ impl<'a> Parser<'a> {
         while self.peek() == &Token::AndAnd {
             self.advance();
             let rhs = self.parse_comparison()?;
+            self.grow(self.height)?;
             let span = lhs.span().merge(rhs.span());
             lhs = ast::Expr::BinOp {
                 op: ast::BinOpKind::And,
@@ -726,6 +773,7 @@ impl<'a> Parser<'a> {
         let op_span = self.current_span();
         self.advance();
         let rhs = self.parse_additive()?;
+        self.grow(self.height)?;
         let first_span = lhs.span().merge(rhs.span());
         let result = ast::Expr::BinOp {
             op,
@@ -763,6 +811,7 @@ impl<'a> Parser<'a> {
             };
             self.advance();
             let rhs = self.parse_multiplicative()?;
+            self.grow(self.height)?;
             let span = lhs.span().merge(rhs.span());
             lhs = ast::Expr::BinOp {
                 op,
@@ -786,6 +835,7 @@ impl<'a> Parser<'a> {
             };
             self.advance();
             let rhs = self.parse_unary()?;
+            self.grow(self.height)?;
             let span = lhs.span().merge(rhs.span());
             lhs = ast::Expr::BinOp {
                 op,
@@ -834,7 +884,10 @@ impl<'a> Parser<'a> {
         let mut expr = self.parse_postfix()?;
         while self.eat(&Token::As) {
             let ty = self.parse_type()?;
-            let span = expr.span().merge(self.tokens[self.cursor.saturating_sub(1)].span);
+            self.grow(self.height)?;
+            let span = expr
+                .span()
+                .merge(self.tokens[self.cursor.saturating_sub(1)].span);
             expr = ast::Expr::Cast {
                 expr: Box::new(expr),
                 ty,
@@ -856,6 +909,7 @@ impl<'a> Parser<'a> {
         while self.peek() == &Token::LBracket {
             self.advance(); // `[`
             let index = self.parse_expr()?;
+            self.grow(self.height)?;
             let close = self.current_span();
             self.expect(&Token::RBracket, "']'")?;
             let span = expr.span().merge(close);
@@ -1025,14 +1079,38 @@ impl<'a> Parser<'a> {
     /// Parse a [`TypeAnnotation`] from the current position.
     fn parse_type(&mut self) -> Option<ast::TypeAnnotation> {
         match self.peek().clone() {
-            Token::Price => { self.advance(); Some(ast::TypeAnnotation::Price) }
-            Token::Rate => { self.advance(); Some(ast::TypeAnnotation::Rate) }
-            Token::Notional => { self.advance(); Some(ast::TypeAnnotation::Notional) }
-            Token::Date => { self.advance(); Some(ast::TypeAnnotation::Date) }
-            Token::Years => { self.advance(); Some(ast::TypeAnnotation::Years) }
-            Token::BasisPoints => { self.advance(); Some(ast::TypeAnnotation::BasisPoints) }
-            Token::Bool => { self.advance(); Some(ast::TypeAnnotation::Bool) }
-            Token::Int => { self.advance(); Some(ast::TypeAnnotation::Int) }
+            Token::Price => {
+                self.advance();
+                Some(ast::TypeAnnotation::Price)
+            }
+            Token::Rate => {
+                self.advance();
+                Some(ast::TypeAnnotation::Rate)
+            }
+            Token::Notional => {
+                self.advance();
+                Some(ast::TypeAnnotation::Notional)
+            }
+            Token::Date => {
+                self.advance();
+                Some(ast::TypeAnnotation::Date)
+            }
+            Token::Years => {
+                self.advance();
+                Some(ast::TypeAnnotation::Years)
+            }
+            Token::BasisPoints => {
+                self.advance();
+                Some(ast::TypeAnnotation::BasisPoints)
+            }
+            Token::Bool => {
+                self.advance();
+                Some(ast::TypeAnnotation::Bool)
+            }
+            Token::Int => {
+                self.advance();
+                Some(ast::TypeAnnotation::Int)
+            }
             // `option_type` is the keyword spelling — accept as a type annotation
             Token::Ident(ref s) if s == "option_type" => {
                 self.advance();

@@ -48,9 +48,7 @@ pub use abi::{
     finlang_forward_price, finlang_implied_vol, finlang_pv01,
 };
 pub use bonds::{bond_duration, bond_price, pv01};
-pub use options::{
-    black_scholes, bs_delta, bs_gamma, bs_rho, bs_theta, bs_vega, implied_vol,
-};
+pub use options::{black_scholes, bs_delta, bs_gamma, bs_rho, bs_theta, bs_vega, implied_vol};
 pub use rates::{discount_factor, forward_price};
 
 /// Type of European option.

@@ -21,14 +21,12 @@
 
 use std::collections::HashMap;
 
-use finlang_parser::ast::{
-    BinOpKind, Expr, Item, LiteralKind, Stmt, TypeAnnotation, UnaryOpKind,
-};
+use finlang_parser::ast::{BinOpKind, Expr, Item, LiteralKind, Stmt, TypeAnnotation, UnaryOpKind};
 use finlang_types::ty::{annotation_to_fin_type, FinType};
 use finlang_types::TypeCheckResult;
 
 use crate::error::LowerError;
-use crate::ir::{BasicBlock, BlockId, IrFunction, IrProgram, IrType, Inst, ValueId};
+use crate::ir::{BasicBlock, BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
 
 // ── Public entry point ────────────────────────────────────────────────────────
 
@@ -58,7 +56,9 @@ use crate::ir::{BasicBlock, BlockId, IrFunction, IrProgram, IrType, Inst, ValueI
 /// assert_eq!(prog.functions[0].name, "__main__");
 /// ```
 pub fn lower(items: &[Item], types: &TypeCheckResult) -> Result<IrProgram, LowerError> {
-    let mut prog = IrProgram { functions: Vec::new() };
+    let mut prog = IrProgram {
+        functions: Vec::new(),
+    };
     let mut lowerer = Lowerer { types };
 
     // Separate top-level lets / expr-items (→ __main__) from fn / portfolio defs.
@@ -76,7 +76,13 @@ pub fn lower(items: &[Item], types: &TypeCheckResult) -> Result<IrProgram, Lower
     // __main__ can (in principle) call them.
     for item in &other_items {
         match item {
-            Item::FnDef { name, params, return_ty, body, .. } => {
+            Item::FnDef {
+                name,
+                params,
+                return_ty,
+                body,
+                ..
+            } => {
                 let fn_ir = lowerer.lower_fn_def(name, params, return_ty, body)?;
                 prog.functions.push(fn_ir);
             }
@@ -215,18 +221,17 @@ impl<'tcx> Lowerer<'tcx> {
         let fn_name = format!("__portfolio_{name}__");
         let mut builder = FunctionBuilder::new(fn_name, vec![], IrType::F64);
         let zero = builder.alloc(IrType::F64);
-        builder.emit(Inst::ConstF64 { dst: zero, value: 0.0 });
+        builder.emit(Inst::ConstF64 {
+            dst: zero,
+            value: 0.0,
+        });
         builder.emit(Inst::Return { value: Some(zero) });
         Ok(builder.finish())
     }
 
     // ── Expression lowering ───────────────────────────────────────────────────
 
-    fn lower_expr(
-        &mut self,
-        expr: &Expr,
-        b: &mut FunctionBuilder,
-    ) -> Result<ValueId, LowerError> {
+    fn lower_expr(&mut self, expr: &Expr, b: &mut FunctionBuilder) -> Result<ValueId, LowerError> {
         match expr {
             // ── Literals ──────────────────────────────────────────────────────
             Expr::Literal(kind, _span) => {
@@ -265,10 +270,9 @@ impl<'tcx> Lowerer<'tcx> {
             }
 
             // ── Identifier ────────────────────────────────────────────────────
-            Expr::Ident(name, _span) => {
-                b.lookup(name)
-                    .ok_or_else(|| LowerError::UndefinedVariable(name.clone()))
-            }
+            Expr::Ident(name, _span) => b
+                .lookup(name)
+                .ok_or_else(|| LowerError::UndefinedVariable(name.clone())),
 
             // ── Binary op ─────────────────────────────────────────────────────
             Expr::BinOp { op, lhs, rhs, span } => {
@@ -298,12 +302,21 @@ impl<'tcx> Lowerer<'tcx> {
                 };
 
                 let dst = b.alloc(dst_ty);
-                b.emit(Inst::BinOp { dst, op: *op, lhs: lhs_v, rhs: rhs_v });
+                b.emit(Inst::BinOp {
+                    dst,
+                    op: *op,
+                    lhs: lhs_v,
+                    rhs: rhs_v,
+                });
                 Ok(dst)
             }
 
             // ── Unary op ──────────────────────────────────────────────────────
-            Expr::UnaryOp { op, expr: inner, span } => {
+            Expr::UnaryOp {
+                op,
+                expr: inner,
+                span,
+            } => {
                 let operand = self.lower_expr(inner, b)?;
 
                 let result_fin = self
@@ -318,7 +331,11 @@ impl<'tcx> Lowerer<'tcx> {
                 };
 
                 let dst = b.alloc(dst_ty);
-                b.emit(Inst::UnaryOp { dst, op: *op, operand });
+                b.emit(Inst::UnaryOp {
+                    dst,
+                    op: *op,
+                    operand,
+                });
                 Ok(dst)
             }
 
@@ -343,12 +360,20 @@ impl<'tcx> Lowerer<'tcx> {
                 // Mangle: stdlib functions are prefixed with `finlang_`.
                 // User-defined functions keep their name as-is.
                 let callee = mangle_callee(name);
-                b.emit(Inst::Call { dst: Some(dst), callee, args: arg_vals });
+                b.emit(Inst::Call {
+                    dst: Some(dst),
+                    callee,
+                    args: arg_vals,
+                });
                 Ok(dst)
             }
 
             // ── Cast ──────────────────────────────────────────────────────────
-            Expr::Cast { expr: inner, ty, span } => {
+            Expr::Cast {
+                expr: inner,
+                ty,
+                span,
+            } => {
                 let src_v = self.lower_expr(inner, b)?;
                 let src_ty = b.value_type(src_v);
 
@@ -382,10 +407,17 @@ impl<'tcx> Lowerer<'tcx> {
             }
 
             // ── If expression ─────────────────────────────────────────────────
-            Expr::If { cond, then_branch, else_branch, span } => {
-                let else_branch = else_branch.as_ref().ok_or(
-                    LowerError::UnsupportedConstruct("if without else as expression"),
-                )?;
+            Expr::If {
+                cond,
+                then_branch,
+                else_branch,
+                span,
+            } => {
+                let else_branch = else_branch
+                    .as_ref()
+                    .ok_or(LowerError::UnsupportedConstruct(
+                        "if without else as expression",
+                    ))?;
 
                 // Determine result type.
                 let result_fin = self
@@ -458,11 +490,7 @@ impl<'tcx> Lowerer<'tcx> {
 
     // ── Statement lowering ────────────────────────────────────────────────────
 
-    fn lower_stmt(
-        &mut self,
-        stmt: &Stmt,
-        b: &mut FunctionBuilder,
-    ) -> Result<(), LowerError> {
+    fn lower_stmt(&mut self, stmt: &Stmt, b: &mut FunctionBuilder) -> Result<(), LowerError> {
         match stmt {
             Stmt::Let { name, value, .. } => {
                 let vid = self.lower_expr(value, b)?;
@@ -526,17 +554,16 @@ impl FunctionBuilder {
     ///
     /// `params` is a list of `(name, ir_type)` pairs.  The builder pre-allocates
     /// a `ValueId` for each parameter and stores them in `IrFunction::params`.
-    fn new(
-        name: String,
-        params: Vec<(String, IrType)>,
-        return_ty: IrType,
-    ) -> Self {
+    fn new(name: String, params: Vec<(String, IrType)>, return_ty: IrType) -> Self {
         let entry = BlockId(0);
         let mut func = IrFunction {
             name,
             params: Vec::new(),
             return_ty,
-            blocks: vec![BasicBlock { id: entry, insts: Vec::new() }],
+            blocks: vec![BasicBlock {
+                id: entry,
+                insts: Vec::new(),
+            }],
             entry,
             value_types: Vec::new(),
         };
@@ -573,7 +600,10 @@ impl FunctionBuilder {
     fn new_block(&mut self) -> BlockId {
         let bid = BlockId(self.next_block);
         self.next_block += 1;
-        self.func.blocks.push(BasicBlock { id: bid, insts: Vec::new() });
+        self.func.blocks.push(BasicBlock {
+            id: bid,
+            insts: Vec::new(),
+        });
         bid
     }
 

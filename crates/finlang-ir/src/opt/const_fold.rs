@@ -148,20 +148,35 @@ fn fold_f64_binop(dst: ValueId, op: BinOpKind, l: f64, r: f64) -> Inst {
 
 fn fold_i64_binop(dst: ValueId, op: BinOpKind, l: i64, r: i64) -> Option<Inst> {
     Some(match op {
-        BinOpKind::Add => Inst::ConstI64 { dst, value: l.wrapping_add(r) },
-        BinOpKind::Sub => Inst::ConstI64 { dst, value: l.wrapping_sub(r) },
-        BinOpKind::Mul => Inst::ConstI64 { dst, value: l.wrapping_mul(r) },
+        BinOpKind::Add => Inst::ConstI64 {
+            dst,
+            value: l.wrapping_add(r),
+        },
+        BinOpKind::Sub => Inst::ConstI64 {
+            dst,
+            value: l.wrapping_sub(r),
+        },
+        BinOpKind::Mul => Inst::ConstI64 {
+            dst,
+            value: l.wrapping_mul(r),
+        },
         BinOpKind::Div => {
             if r == 0 {
                 return None; // Division by zero: skip folding.
             }
-            Inst::ConstI64 { dst, value: l.wrapping_div(r) }
+            Inst::ConstI64 {
+                dst,
+                value: l.wrapping_div(r),
+            }
         }
         BinOpKind::Mod => {
             if r == 0 {
                 return None;
             }
-            Inst::ConstI64 { dst, value: l.wrapping_rem(r) }
+            Inst::ConstI64 {
+                dst,
+                value: l.wrapping_rem(r),
+            }
         }
         BinOpKind::Eq => Inst::ConstBool { dst, value: l == r },
         BinOpKind::NotEq => Inst::ConstBool { dst, value: l != r },
@@ -186,9 +201,10 @@ fn fold_bool_binop(dst: ValueId, op: BinOpKind, l: bool, r: bool) -> Option<Inst
 fn fold_unary(dst: ValueId, op: UnaryOpKind, v: ConstLit) -> Option<Inst> {
     match (op, v) {
         (UnaryOpKind::Neg, ConstLit::F64(f)) => Some(Inst::ConstF64 { dst, value: -f }),
-        (UnaryOpKind::Neg, ConstLit::I64(i)) => {
-            Some(Inst::ConstI64 { dst, value: i.wrapping_neg() })
-        }
+        (UnaryOpKind::Neg, ConstLit::I64(i)) => Some(Inst::ConstI64 {
+            dst,
+            value: i.wrapping_neg(),
+        }),
         (UnaryOpKind::Not, ConstLit::Bool(b)) => Some(Inst::ConstBool { dst, value: !b }),
         _ => None,
     }

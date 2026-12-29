@@ -201,9 +201,9 @@ fn cmd_type(arg: &str, quiet: bool) {
 fn item_span(item: &finlang_parser::ast::Item) -> Option<finlang_lexer::Span> {
     use finlang_parser::ast::Item;
     match item {
-        Item::LetDecl { span, .. }
-        | Item::FnDef { span, .. }
-        | Item::PortfolioDef { span, .. } => Some(*span),
+        Item::LetDecl { span, .. } | Item::FnDef { span, .. } | Item::PortfolioDef { span, .. } => {
+            Some(*span)
+        }
         Item::ExprItem(_, span) => Some(*span),
     }
 }

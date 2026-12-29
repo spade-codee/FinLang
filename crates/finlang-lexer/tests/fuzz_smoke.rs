@@ -173,8 +173,11 @@ fn fuzz_smoke_long_inputs() {
         let src_len = source.len();
         for spanned in &tokens {
             let sp = spanned.span;
-            assert!(sp.start <= src_len && sp.end <= src_len && sp.start <= sp.end,
-                "iteration {i}: invalid span {:?} for source of length {src_len}", sp);
+            assert!(
+                sp.start <= src_len && sp.end <= src_len && sp.start <= sp.end,
+                "iteration {i}: invalid span {:?} for source of length {src_len}",
+                sp
+            );
         }
     }
 }

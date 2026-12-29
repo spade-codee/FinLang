@@ -11,8 +11,7 @@ fn load_example(name: &str) -> String {
         .join("..")
         .join("examples")
         .join(name);
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
 fn lower_source(src: &str) -> finlang_ir::IrProgram {

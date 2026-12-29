@@ -101,3 +101,12 @@ fn forward_price_reference() {
 fn forward_price_negative_spot_is_nan() {
     assert!(forward_price(-1.0, 0.05, 1.0).is_nan());
 }
+
+#[test]
+fn price_is_continuous_as_yield_approaches_zero() {
+    let at_zero = bond_price(1000.0, 0.05, 0.0, 10);
+    for y in [1e-17, 1e-15, 1e-12, -1e-15] {
+        let p = bond_price(1000.0, 0.05, y, 10);
+        assert!((p - at_zero).abs() < 1e-6, "ytm {y}: {p} vs {at_zero}");
+    }
+}

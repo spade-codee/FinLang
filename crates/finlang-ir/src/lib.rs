@@ -41,7 +41,7 @@ pub mod print;
 pub mod validate;
 
 pub use error::LowerError;
-pub use ir::{BasicBlock, BlockId, IrFunction, IrProgram, IrType, Inst, ValueId};
+pub use ir::{BasicBlock, BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
 pub use lower::lower;
 pub use opt::{const_fold, dce};
 pub use validate::validate_ssa;

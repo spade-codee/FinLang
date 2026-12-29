@@ -35,11 +35,12 @@ pub fn bond_price(face: f64, coupon: f64, ytm: f64, periods: i64) -> f64 {
     let c = face * coupon;
     let n = periods as f64;
     // Closed-form annuity: sum_{k=1}^N (1+y)^{-k} = (1 - (1+y)^{-N}) / y, with
-    // the y=0 limit handled separately to avoid 0/0.
+    // the y=0 limit handled separately to avoid 0/0. `expm1`/`log1p` keep it
+    // accurate for yields near zero, where `1 - (1+y)^{-N}` cancels to nothing.
     let pv_coupons = if ytm == 0.0 {
         c * n
     } else {
-        c * (1.0 - libm::pow(one_plus_y, -n)) / ytm
+        -c * libm::expm1(-n * libm::log1p(ytm)) / ytm
     };
     let pv_face = face * libm::pow(one_plus_y, -n);
     pv_coupons + pv_face
