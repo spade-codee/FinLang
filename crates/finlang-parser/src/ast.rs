@@ -236,15 +236,44 @@ impl Expr {
         match self {
             Expr::Literal(k, _) => Expr::Literal(k, new_span),
             Expr::Ident(n, _) => Expr::Ident(n, new_span),
-            Expr::BinOp { op, lhs, rhs, .. } => Expr::BinOp { op, lhs, rhs, span: new_span },
-            Expr::UnaryOp { op, expr, .. } => Expr::UnaryOp { op, expr, span: new_span },
-            Expr::Call { name, args, .. } => Expr::Call { name, args, span: new_span },
-            Expr::Cast { expr, ty, .. } => Expr::Cast { expr, ty, span: new_span },
-            Expr::If { cond, then_branch, else_branch, .. } => {
-                Expr::If { cond, then_branch, else_branch, span: new_span }
-            }
+            Expr::BinOp { op, lhs, rhs, .. } => Expr::BinOp {
+                op,
+                lhs,
+                rhs,
+                span: new_span,
+            },
+            Expr::UnaryOp { op, expr, .. } => Expr::UnaryOp {
+                op,
+                expr,
+                span: new_span,
+            },
+            Expr::Call { name, args, .. } => Expr::Call {
+                name,
+                args,
+                span: new_span,
+            },
+            Expr::Cast { expr, ty, .. } => Expr::Cast {
+                expr,
+                ty,
+                span: new_span,
+            },
+            Expr::If {
+                cond,
+                then_branch,
+                else_branch,
+                ..
+            } => Expr::If {
+                cond,
+                then_branch,
+                else_branch,
+                span: new_span,
+            },
             Expr::Block(stmts, tail, _) => Expr::Block(stmts, tail, new_span),
-            Expr::Index { expr, index, .. } => Expr::Index { expr, index, span: new_span },
+            Expr::Index { expr, index, .. } => Expr::Index {
+                expr,
+                index,
+                span: new_span,
+            },
             Expr::List(elems, _) => Expr::List(elems, new_span),
         }
     }

@@ -3,13 +3,15 @@
 //! Programs are hand-constructed directly in IR to avoid dependence on the
 //! lowering pass.
 
-use finlang_ir::ir::{BasicBlock, BlockId, IrFunction, IrProgram, IrType, Inst, ValueId};
+use finlang_ir::ir::{BasicBlock, BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
 use finlang_ir::opt::const_fold;
 use finlang_parser::ast::{BinOpKind, UnaryOpKind};
 
 fn make_program(insts: Vec<Inst>, return_val: ValueId) -> IrProgram {
     let mut all_insts = insts;
-    all_insts.push(Inst::Return { value: Some(return_val) });
+    all_insts.push(Inst::Return {
+        value: Some(return_val),
+    });
 
     // Build value_types: scan all instructions for dsts.
     let max_vid = all_insts
@@ -48,7 +50,10 @@ fn make_program(insts: Vec<Inst>, return_val: ValueId) -> IrProgram {
             name: "test".to_owned(),
             params: vec![],
             return_ty: IrType::F64,
-            blocks: vec![BasicBlock { id: BlockId(0), insts: all_insts }],
+            blocks: vec![BasicBlock {
+                id: BlockId(0),
+                insts: all_insts,
+            }],
             entry: BlockId(0),
             value_types,
         }],
@@ -65,37 +70,78 @@ fn fold_add_f64() {
     let v2 = ValueId(2);
     let mut prog = make_program(
         vec![
-            Inst::ConstF64 { dst: v0, value: 1.0 },
-            Inst::ConstF64 { dst: v1, value: 2.0 },
-            Inst::BinOp { dst: v2, op: BinOpKind::Add, lhs: v0, rhs: v1 },
+            Inst::ConstF64 {
+                dst: v0,
+                value: 1.0,
+            },
+            Inst::ConstF64 {
+                dst: v1,
+                value: 2.0,
+            },
+            Inst::BinOp {
+                dst: v2,
+                op: BinOpKind::Add,
+                lhs: v0,
+                rhs: v1,
+            },
         ],
         v2,
     );
     const_fold(&mut prog);
 
     let folded = &prog.functions[0].blocks[0].insts[2];
-    assert_eq!(*folded, Inst::ConstF64 { dst: v2, value: 3.0 });
+    assert_eq!(
+        *folded,
+        Inst::ConstF64 {
+            dst: v2,
+            value: 3.0
+        }
+    );
 }
 
 #[test]
 fn fold_chain_add_then_mul() {
     // v0=1.0, v1=2.0, v2=v0+v1, v3=3.0, v4=v2*v3  →  v4=9.0
-    let (v0, v1, v2, v3, v4) =
-        (ValueId(0), ValueId(1), ValueId(2), ValueId(3), ValueId(4));
+    let (v0, v1, v2, v3, v4) = (ValueId(0), ValueId(1), ValueId(2), ValueId(3), ValueId(4));
     let mut prog = make_program(
         vec![
-            Inst::ConstF64 { dst: v0, value: 1.0 },
-            Inst::ConstF64 { dst: v1, value: 2.0 },
-            Inst::BinOp { dst: v2, op: BinOpKind::Add, lhs: v0, rhs: v1 },
-            Inst::ConstF64 { dst: v3, value: 3.0 },
-            Inst::BinOp { dst: v4, op: BinOpKind::Mul, lhs: v2, rhs: v3 },
+            Inst::ConstF64 {
+                dst: v0,
+                value: 1.0,
+            },
+            Inst::ConstF64 {
+                dst: v1,
+                value: 2.0,
+            },
+            Inst::BinOp {
+                dst: v2,
+                op: BinOpKind::Add,
+                lhs: v0,
+                rhs: v1,
+            },
+            Inst::ConstF64 {
+                dst: v3,
+                value: 3.0,
+            },
+            Inst::BinOp {
+                dst: v4,
+                op: BinOpKind::Mul,
+                lhs: v2,
+                rhs: v3,
+            },
         ],
         v4,
     );
     const_fold(&mut prog);
 
     let folded = &prog.functions[0].blocks[0].insts[4];
-    assert_eq!(*folded, Inst::ConstF64 { dst: v4, value: 9.0 });
+    assert_eq!(
+        *folded,
+        Inst::ConstF64 {
+            dst: v4,
+            value: 9.0
+        }
+    );
 }
 
 #[test]
@@ -106,9 +152,20 @@ fn fold_div_zero_is_nan_not_panic() {
     let v2 = ValueId(2);
     let mut prog = make_program(
         vec![
-            Inst::ConstF64 { dst: v0, value: 0.0 },
-            Inst::ConstF64 { dst: v1, value: 0.0 },
-            Inst::BinOp { dst: v2, op: BinOpKind::Div, lhs: v0, rhs: v1 },
+            Inst::ConstF64 {
+                dst: v0,
+                value: 0.0,
+            },
+            Inst::ConstF64 {
+                dst: v1,
+                value: 0.0,
+            },
+            Inst::BinOp {
+                dst: v2,
+                op: BinOpKind::Div,
+                lhs: v0,
+                rhs: v1,
+            },
         ],
         v2,
     );
@@ -131,15 +188,28 @@ fn fold_neg_f64() {
     let v1 = ValueId(1);
     let mut prog = make_program(
         vec![
-            Inst::ConstF64 { dst: v0, value: 5.0 },
-            Inst::UnaryOp { dst: v1, op: UnaryOpKind::Neg, operand: v0 },
+            Inst::ConstF64 {
+                dst: v0,
+                value: 5.0,
+            },
+            Inst::UnaryOp {
+                dst: v1,
+                op: UnaryOpKind::Neg,
+                operand: v0,
+            },
         ],
         v1,
     );
     const_fold(&mut prog);
 
     let folded = &prog.functions[0].blocks[0].insts[1];
-    assert_eq!(*folded, Inst::ConstF64 { dst: v1, value: -5.0 });
+    assert_eq!(
+        *folded,
+        Inst::ConstF64 {
+            dst: v1,
+            value: -5.0
+        }
+    );
 }
 
 // ── Call boundary — folding must not cross it ─────────────────────────────────
@@ -153,13 +223,21 @@ fn fold_does_not_cross_call() {
     let v2 = ValueId(2);
     let mut prog = make_program(
         vec![
-            Inst::ConstF64 { dst: v0, value: 1.0 },
+            Inst::ConstF64 {
+                dst: v0,
+                value: 1.0,
+            },
             Inst::Call {
                 dst: Some(v1),
                 callee: "finlang_discount_factor".to_owned(),
                 args: vec![v0, v0],
             },
-            Inst::BinOp { dst: v2, op: BinOpKind::Add, lhs: v0, rhs: v1 },
+            Inst::BinOp {
+                dst: v2,
+                op: BinOpKind::Add,
+                lhs: v0,
+                rhs: v1,
+            },
         ],
         v2,
     );
@@ -188,9 +266,20 @@ fn fold_bool_and() {
             blocks: vec![BasicBlock {
                 id: BlockId(0),
                 insts: vec![
-                    Inst::ConstBool { dst: v0, value: true },
-                    Inst::ConstBool { dst: v1, value: false },
-                    Inst::BinOp { dst: v2, op: BinOpKind::And, lhs: v0, rhs: v1 },
+                    Inst::ConstBool {
+                        dst: v0,
+                        value: true,
+                    },
+                    Inst::ConstBool {
+                        dst: v1,
+                        value: false,
+                    },
+                    Inst::BinOp {
+                        dst: v2,
+                        op: BinOpKind::And,
+                        lhs: v0,
+                        rhs: v1,
+                    },
                     Inst::Return { value: Some(v2) },
                 ],
             }],
@@ -201,5 +290,11 @@ fn fold_bool_and() {
     const_fold(&mut prog);
 
     let folded = &prog.functions[0].blocks[0].insts[2];
-    assert_eq!(*folded, Inst::ConstBool { dst: v2, value: false });
+    assert_eq!(
+        *folded,
+        Inst::ConstBool {
+            dst: v2,
+            value: false
+        }
+    );
 }

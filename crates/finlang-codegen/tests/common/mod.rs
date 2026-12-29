@@ -17,8 +17,7 @@ pub fn compile_source(src: &str) -> IrProgram {
         "type errors in test source: {:?}",
         types.errors
     );
-    let mut prog = lower(&parsed.items, &types)
-        .expect("IR lowering failed");
+    let mut prog = lower(&parsed.items, &types).expect("IR lowering failed");
     const_fold(&mut prog);
     dce(&mut prog);
     prog
@@ -30,7 +29,6 @@ pub fn compile_source(src: &str) -> IrProgram {
 /// Panics if the file cannot be read or any compilation stage fails.
 #[allow(dead_code)]
 pub fn compile_file(path: &str) -> IrProgram {
-    let src = std::fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
+    let src = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
     compile_source(&src)
 }

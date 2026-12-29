@@ -5,8 +5,8 @@
 //! structures so each subcommand can decide its own presentation policy.
 
 use finlang_codegen::CodegenError;
-use finlang_ir::{const_fold, dce, lower, validate_ssa, IrProgram, LowerError};
 use finlang_ir::validate::ValidationError;
+use finlang_ir::{const_fold, dce, lower, validate_ssa, IrProgram, LowerError};
 use finlang_parser::{parse_str, ParseError};
 use finlang_types::{check, TypeError};
 

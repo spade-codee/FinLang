@@ -1,9 +1,7 @@
 //! Hull §15.9 reference values plus put-call parity and intrinsic-value
 //! edge cases for the Black-Scholes implementation.
 
-use finlang_stdlib::{
-    black_scholes, bs_delta, bs_gamma, bs_rho, bs_theta, bs_vega, OptionType,
-};
+use finlang_stdlib::{black_scholes, bs_delta, bs_gamma, bs_rho, bs_theta, bs_vega, OptionType};
 
 const PRICE_EPS: f64 = 1e-4;
 const GREEK_EPS: f64 = 1e-4;
@@ -133,10 +131,7 @@ fn greeks_zero_at_expiry() {
         bs_theta(100.0, 100.0, 0.2, 0.05, 0.0, OptionType::Call),
         0.0
     );
-    assert_eq!(
-        bs_rho(100.0, 100.0, 0.2, 0.05, 0.0, OptionType::Call),
-        0.0
-    );
+    assert_eq!(bs_rho(100.0, 100.0, 0.2, 0.05, 0.0, OptionType::Call), 0.0);
 }
 
 #[test]

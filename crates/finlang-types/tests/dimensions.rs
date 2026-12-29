@@ -18,7 +18,12 @@ fn ok(src: &str) {
     );
 }
 
-fn one_dimensional(src: &str, expected_lhs: FinType, expected_op: BinOpKind, expected_rhs: FinType) {
+fn one_dimensional(
+    src: &str,
+    expected_lhs: FinType,
+    expected_op: BinOpKind,
+    expected_rhs: FinType,
+) {
     let r = check_str(src);
     assert_eq!(
         r.errors.len(),

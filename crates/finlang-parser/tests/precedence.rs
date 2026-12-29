@@ -31,10 +31,20 @@ fn add_mul_precedence() {
     // `1 + 2 * 3` must parse as `Add(1, Mul(2, 3))`
     let expr = single_expr("1 + 2 * 3");
     match expr {
-        Expr::BinOp { op: BinOpKind::Add, lhs, rhs, .. } => {
+        Expr::BinOp {
+            op: BinOpKind::Add,
+            lhs,
+            rhs,
+            ..
+        } => {
             assert!(matches!(*lhs, Expr::Literal(LiteralKind::Int(1), _)));
             match *rhs {
-                Expr::BinOp { op: BinOpKind::Mul, lhs: l2, rhs: r2, .. } => {
+                Expr::BinOp {
+                    op: BinOpKind::Mul,
+                    lhs: l2,
+                    rhs: r2,
+                    ..
+                } => {
                     assert!(matches!(*l2, Expr::Literal(LiteralKind::Int(2), _)));
                     assert!(matches!(*r2, Expr::Literal(LiteralKind::Int(3), _)));
                 }
@@ -50,9 +60,19 @@ fn mul_add_precedence() {
     // `1 * 2 + 3` must parse as `Add(Mul(1, 2), 3)`
     let expr = single_expr("1 * 2 + 3");
     match expr {
-        Expr::BinOp { op: BinOpKind::Add, lhs, rhs, .. } => {
+        Expr::BinOp {
+            op: BinOpKind::Add,
+            lhs,
+            rhs,
+            ..
+        } => {
             match *lhs {
-                Expr::BinOp { op: BinOpKind::Mul, lhs: l2, rhs: r2, .. } => {
+                Expr::BinOp {
+                    op: BinOpKind::Mul,
+                    lhs: l2,
+                    rhs: r2,
+                    ..
+                } => {
                     assert!(matches!(*l2, Expr::Literal(LiteralKind::Int(1), _)));
                     assert!(matches!(*r2, Expr::Literal(LiteralKind::Int(2), _)));
                 }
@@ -71,9 +91,18 @@ fn neg_add_precedence() {
     // `-1 + 2` must parse as `Add(Neg(1), 2)`
     let expr = single_expr("-1 + 2");
     match expr {
-        Expr::BinOp { op: BinOpKind::Add, lhs, rhs, .. } => {
+        Expr::BinOp {
+            op: BinOpKind::Add,
+            lhs,
+            rhs,
+            ..
+        } => {
             match *lhs {
-                Expr::UnaryOp { op: UnaryOpKind::Neg, expr, .. } => {
+                Expr::UnaryOp {
+                    op: UnaryOpKind::Neg,
+                    expr,
+                    ..
+                } => {
                     assert!(matches!(*expr, Expr::Literal(LiteralKind::Int(1), _)));
                 }
                 other => panic!("lhs should be Neg, got {other:?}"),
@@ -91,9 +120,18 @@ fn cast_add_precedence() {
     // `a as price + b` must parse as `Add(Cast(a, Price), b)`
     let expr = single_expr("a as price + b");
     match expr {
-        Expr::BinOp { op: BinOpKind::Add, lhs, rhs, .. } => {
+        Expr::BinOp {
+            op: BinOpKind::Add,
+            lhs,
+            rhs,
+            ..
+        } => {
             match *lhs {
-                Expr::Cast { expr, ty: TypeAnnotation::Price, .. } => {
+                Expr::Cast {
+                    expr,
+                    ty: TypeAnnotation::Price,
+                    ..
+                } => {
                     assert!(matches!(*expr, Expr::Ident(ref n, _) if n == "a"));
                 }
                 other => panic!("lhs should be Cast(a, Price), got {other:?}"),
@@ -110,14 +148,20 @@ fn neg_cast_precedence() {
     // entire cast result (unary is level 6, cast is level 7).
     let expr = single_expr("-a as price");
     match expr {
-        Expr::UnaryOp { op: UnaryOpKind::Neg, expr, .. } => {
-            match *expr {
-                Expr::Cast { expr: inner, ty: TypeAnnotation::Price, .. } => {
-                    assert!(matches!(*inner, Expr::Ident(ref n, _) if n == "a"));
-                }
-                other => panic!("inner should be Cast(a, Price), got {other:?}"),
+        Expr::UnaryOp {
+            op: UnaryOpKind::Neg,
+            expr,
+            ..
+        } => match *expr {
+            Expr::Cast {
+                expr: inner,
+                ty: TypeAnnotation::Price,
+                ..
+            } => {
+                assert!(matches!(*inner, Expr::Ident(ref n, _) if n == "a"));
             }
-        }
+            other => panic!("inner should be Cast(a, Price), got {other:?}"),
+        },
         other => panic!("expected Neg, got {other:?}"),
     }
 }
@@ -154,10 +198,18 @@ fn nested_index() {
     // `arr[0][1]` → `Index(Index(arr, 0), 1)`
     let expr = single_expr("arr[0][1]");
     match expr {
-        Expr::Index { expr: outer_expr, index: outer_idx, .. } => {
+        Expr::Index {
+            expr: outer_expr,
+            index: outer_idx,
+            ..
+        } => {
             assert!(matches!(*outer_idx, Expr::Literal(LiteralKind::Int(1), _)));
             match *outer_expr {
-                Expr::Index { expr: inner_expr, index: inner_idx, .. } => {
+                Expr::Index {
+                    expr: inner_expr,
+                    index: inner_idx,
+                    ..
+                } => {
                     assert!(matches!(*inner_expr, Expr::Ident(ref n, _) if n == "arr"));
                     assert!(matches!(*inner_idx, Expr::Literal(LiteralKind::Int(0), _)));
                 }
@@ -176,15 +228,18 @@ fn chained_comparison_error() {
     // *some* AST from error recovery.
     let result = parse_str("a < b < c");
     assert!(
-        result.errors.iter().any(|e| matches!(
-            e,
-            finlang_parser::ParseError::ChainedComparison { .. }
-        )),
+        result
+            .errors
+            .iter()
+            .any(|e| matches!(e, finlang_parser::ParseError::ChainedComparison { .. })),
         "expected ChainedComparison error, got: {:?}",
         result.errors
     );
     // recovery must produce at least one item
-    assert!(!result.items.is_empty(), "expected recovered item after chained comparison error");
+    assert!(
+        !result.items.is_empty(),
+        "expected recovered item after chained comparison error"
+    );
 }
 
 // ── Block with trailing expression ───────────────────────────────────────────
@@ -229,14 +284,20 @@ fn cast_chain_left_assoc() {
     // `x as price as rate` → Cast(Cast(x, Price), Rate)
     let expr = single_expr("x as price as rate");
     match expr {
-        Expr::Cast { expr: outer, ty: TypeAnnotation::Rate, .. } => {
-            match *outer {
-                Expr::Cast { expr: inner, ty: TypeAnnotation::Price, .. } => {
-                    assert!(matches!(*inner, Expr::Ident(ref n, _) if n == "x"));
-                }
-                other => panic!("inner should be Cast(x, Price), got {other:?}"),
+        Expr::Cast {
+            expr: outer,
+            ty: TypeAnnotation::Rate,
+            ..
+        } => match *outer {
+            Expr::Cast {
+                expr: inner,
+                ty: TypeAnnotation::Price,
+                ..
+            } => {
+                assert!(matches!(*inner, Expr::Ident(ref n, _) if n == "x"));
             }
-        }
+            other => panic!("inner should be Cast(x, Price), got {other:?}"),
+        },
         other => panic!("expected outer Cast with Rate, got {other:?}"),
     }
 }
@@ -248,10 +309,20 @@ fn and_binds_tighter_than_or() {
     // `a || b && c` → Or(a, And(b, c))
     let expr = single_expr("a || b && c");
     match expr {
-        Expr::BinOp { op: BinOpKind::Or, lhs, rhs, .. } => {
+        Expr::BinOp {
+            op: BinOpKind::Or,
+            lhs,
+            rhs,
+            ..
+        } => {
             assert!(matches!(*lhs, Expr::Ident(ref n, _) if n == "a"));
             match *rhs {
-                Expr::BinOp { op: BinOpKind::And, lhs: l2, rhs: r2, .. } => {
+                Expr::BinOp {
+                    op: BinOpKind::And,
+                    lhs: l2,
+                    rhs: r2,
+                    ..
+                } => {
                     assert!(matches!(*l2, Expr::Ident(ref n, _) if n == "b"));
                     assert!(matches!(*r2, Expr::Ident(ref n, _) if n == "c"));
                 }

@@ -32,7 +32,7 @@ fn build_registry() -> Vec<(&'static str, Signature)> {
         scalars.iter().map(|s| s.to_fin_type()).collect()
     }
 
-    use ScalarFinType::{Int, OptionType, Price, Rate, Notional, Years};
+    use ScalarFinType::{Int, Notional, OptionType, Price, Rate, Years};
 
     vec![
         // ── Black-Scholes pricing ─────────────────────────────────────────────

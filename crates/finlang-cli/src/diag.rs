@@ -102,4 +102,3 @@ fn locate(source: &str, span: Span) -> (usize, usize, &str) {
         .unwrap_or(source.len());
     (line, col, &source[line_start..line_end])
 }
-

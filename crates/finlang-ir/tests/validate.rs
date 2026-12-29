@@ -3,7 +3,7 @@
 //! Each test hand-constructs a deliberately malformed IR program and asserts
 //! that the validator catches the violation with the expected error variant.
 
-use finlang_ir::ir::{BasicBlock, BlockId, IrFunction, IrProgram, IrType, Inst, ValueId};
+use finlang_ir::ir::{BasicBlock, BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
 use finlang_ir::validate::ValidationError;
 use finlang_ir::validate_ssa;
 use finlang_parser::ast::BinOpKind;
@@ -31,7 +31,10 @@ fn validate_accepts_well_formed_program() {
         vec![BasicBlock {
             id: BlockId(0),
             insts: vec![
-                Inst::ConstF64 { dst: v0, value: 1.0 },
+                Inst::ConstF64 {
+                    dst: v0,
+                    value: 1.0,
+                },
                 Inst::Return { value: Some(v0) },
             ],
         }],
@@ -74,8 +77,16 @@ fn validate_catches_undefined_operand_in_binop() {
         vec![BasicBlock {
             id: BlockId(0),
             insts: vec![
-                Inst::ConstF64 { dst: v0, value: 1.0 },
-                Inst::BinOp { dst: v_dst, op: BinOpKind::Add, lhs: v0, rhs: v_missing },
+                Inst::ConstF64 {
+                    dst: v0,
+                    value: 1.0,
+                },
+                Inst::BinOp {
+                    dst: v_dst,
+                    op: BinOpKind::Add,
+                    lhs: v0,
+                    rhs: v_missing,
+                },
                 Inst::Return { value: Some(v_dst) },
             ],
         }],
@@ -100,7 +111,10 @@ fn validate_catches_missing_terminator() {
         "bad_term",
         vec![BasicBlock {
             id: BlockId(0),
-            insts: vec![Inst::ConstF64 { dst: v0, value: 1.0 }],
+            insts: vec![Inst::ConstF64 {
+                dst: v0,
+                value: 1.0,
+            }],
         }],
         vec![IrType::F64],
     );
@@ -118,7 +132,10 @@ fn validate_catches_missing_terminator() {
 fn validate_catches_empty_block() {
     let prog = one_function(
         "empty_block",
-        vec![BasicBlock { id: BlockId(0), insts: vec![] }],
+        vec![BasicBlock {
+            id: BlockId(0),
+            insts: vec![],
+        }],
         vec![],
     );
     match validate_ssa(&prog) {
@@ -142,7 +159,10 @@ fn validate_catches_phi_with_nonexistent_predecessor() {
         vec![BasicBlock {
             id: BlockId(0),
             insts: vec![
-                Inst::ConstF64 { dst: v0, value: 1.0 },
+                Inst::ConstF64 {
+                    dst: v0,
+                    value: 1.0,
+                },
                 Inst::Phi {
                     dst: v_phi,
                     incoming: vec![(v0, BlockId(99))],

@@ -26,7 +26,9 @@ fn one_wrong_arg(src: &str, expected_fn: &str, expected_idx: usize) {
         r.errors
     );
     match &r.errors[0] {
-        TypeError::MismatchedArgument { fn_name, arg_index, .. } => {
+        TypeError::MismatchedArgument {
+            fn_name, arg_index, ..
+        } => {
             assert_eq!(fn_name, expected_fn);
             assert_eq!(*arg_index, expected_idx);
         }
@@ -88,7 +90,10 @@ fn black_scholes_wrong_arg0() {
 
 #[test]
 fn black_scholes_wrong_arity() {
-    one_wrong_arity(&src("black_scholes(spot, strike, vol, r, t)"), "black_scholes");
+    one_wrong_arity(
+        &src("black_scholes(spot, strike, vol, r, t)"),
+        "black_scholes",
+    );
 }
 
 // ── bs_delta ──────────────────────────────────────────────────────────────────
@@ -122,11 +127,7 @@ fn bs_gamma_correct() {
 
 #[test]
 fn bs_gamma_wrong_arg2() {
-    one_wrong_arg(
-        &src("bs_gamma(spot, strike, spot, r, t)"),
-        "bs_gamma",
-        2,
-    );
+    one_wrong_arg(&src("bs_gamma(spot, strike, spot, r, t)"), "bs_gamma", 2);
 }
 
 #[test]
@@ -143,11 +144,7 @@ fn bs_vega_correct() {
 
 #[test]
 fn bs_vega_wrong_arg4() {
-    one_wrong_arg(
-        &src("bs_vega(spot, strike, vol, r, vol)"),
-        "bs_vega",
-        4,
-    );
+    one_wrong_arg(&src("bs_vega(spot, strike, vol, r, vol)"), "bs_vega", 4);
 }
 
 // ── bs_theta ──────────────────────────────────────────────────────────────────
@@ -196,21 +193,13 @@ fn bond_price_correct() {
 #[test]
 fn bond_price_wrong_arg0() {
     // Pass price where notional is expected.
-    one_wrong_arg(
-        &src("bond_price(spot, coupon, ytm, n)"),
-        "bond_price",
-        0,
-    );
+    one_wrong_arg(&src("bond_price(spot, coupon, ytm, n)"), "bond_price", 0);
 }
 
 #[test]
 fn bond_price_wrong_arg3() {
     // Pass rate where int is expected.
-    one_wrong_arg(
-        &src("bond_price(face, coupon, ytm, vol)"),
-        "bond_price",
-        3,
-    );
+    one_wrong_arg(&src("bond_price(face, coupon, ytm, vol)"), "bond_price", 3);
 }
 
 #[test]
@@ -234,11 +223,7 @@ fn pv01_correct() {
 
 #[test]
 fn pv01_wrong_arg2() {
-    one_wrong_arg(
-        &src("pv01(face, coupon, spot, n)"),
-        "pv01",
-        2,
-    );
+    one_wrong_arg(&src("pv01(face, coupon, spot, n)"), "pv01", 2);
 }
 
 // ── discount_factor ───────────────────────────────────────────────────────────
@@ -262,11 +247,7 @@ fn forward_price_correct() {
 
 #[test]
 fn forward_price_wrong_arg0() {
-    one_wrong_arg(
-        &src("forward_price(vol, r, t)"),
-        "forward_price",
-        0,
-    );
+    one_wrong_arg(&src("forward_price(vol, r, t)"), "forward_price", 0);
 }
 
 // ── Unknown function ──────────────────────────────────────────────────────────

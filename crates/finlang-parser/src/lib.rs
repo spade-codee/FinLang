@@ -277,12 +277,10 @@ impl<'a> Parser<'a> {
 
         while !self.is_eof() {
             match self.peek() {
-                Token::Fn => {
-                    match self.parse_fn_def() {
-                        Some(item) => items.push(item),
-                        None => self.skip_to_item_boundary(),
-                    }
-                }
+                Token::Fn => match self.parse_fn_def() {
+                    Some(item) => items.push(item),
+                    None => self.skip_to_item_boundary(),
+                },
                 Token::Portfolio => {
                     // Disambiguate: `portfolio NAME { … }` is a PortfolioDef;
                     // a bare `portfolio` used as an expression (e.g. the
@@ -308,12 +306,10 @@ impl<'a> Parser<'a> {
                         }
                     }
                 }
-                Token::Let => {
-                    match self.parse_let_decl() {
-                        Some(item) => items.push(item),
-                        None => self.skip_to_item_boundary(),
-                    }
-                }
+                Token::Let => match self.parse_let_decl() {
+                    Some(item) => items.push(item),
+                    None => self.skip_to_item_boundary(),
+                },
                 Token::LexError(msg) => {
                     let span = self.current_span();
                     self.errors.push(ParseError::LexErrorBubbled {
@@ -400,8 +396,12 @@ impl<'a> Parser<'a> {
                             // recover: skip to next leg or closing brace
                             loop {
                                 match self.peek() {
-                                    Token::Long | Token::Short | Token::RBrace | Token::Eof => break,
-                                    _ => { self.advance(); }
+                                    Token::Long | Token::Short | Token::RBrace | Token::Eof => {
+                                        break
+                                    }
+                                    _ => {
+                                        self.advance();
+                                    }
                                 }
                             }
                         }
@@ -630,10 +630,7 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        let end = value
-            .as_ref()
-            .map(|e| e.span())
-            .unwrap_or(start);
+        let end = value.as_ref().map(|e| e.span()).unwrap_or(start);
         let span = start.merge(end);
         Some(ast::Stmt::Return(value, span))
     }
@@ -834,7 +831,9 @@ impl<'a> Parser<'a> {
         let mut expr = self.parse_postfix()?;
         while self.eat(&Token::As) {
             let ty = self.parse_type()?;
-            let span = expr.span().merge(self.tokens[self.cursor.saturating_sub(1)].span);
+            let span = expr
+                .span()
+                .merge(self.tokens[self.cursor.saturating_sub(1)].span);
             expr = ast::Expr::Cast {
                 expr: Box::new(expr),
                 ty,
@@ -1025,14 +1024,38 @@ impl<'a> Parser<'a> {
     /// Parse a [`TypeAnnotation`] from the current position.
     fn parse_type(&mut self) -> Option<ast::TypeAnnotation> {
         match self.peek().clone() {
-            Token::Price => { self.advance(); Some(ast::TypeAnnotation::Price) }
-            Token::Rate => { self.advance(); Some(ast::TypeAnnotation::Rate) }
-            Token::Notional => { self.advance(); Some(ast::TypeAnnotation::Notional) }
-            Token::Date => { self.advance(); Some(ast::TypeAnnotation::Date) }
-            Token::Years => { self.advance(); Some(ast::TypeAnnotation::Years) }
-            Token::BasisPoints => { self.advance(); Some(ast::TypeAnnotation::BasisPoints) }
-            Token::Bool => { self.advance(); Some(ast::TypeAnnotation::Bool) }
-            Token::Int => { self.advance(); Some(ast::TypeAnnotation::Int) }
+            Token::Price => {
+                self.advance();
+                Some(ast::TypeAnnotation::Price)
+            }
+            Token::Rate => {
+                self.advance();
+                Some(ast::TypeAnnotation::Rate)
+            }
+            Token::Notional => {
+                self.advance();
+                Some(ast::TypeAnnotation::Notional)
+            }
+            Token::Date => {
+                self.advance();
+                Some(ast::TypeAnnotation::Date)
+            }
+            Token::Years => {
+                self.advance();
+                Some(ast::TypeAnnotation::Years)
+            }
+            Token::BasisPoints => {
+                self.advance();
+                Some(ast::TypeAnnotation::BasisPoints)
+            }
+            Token::Bool => {
+                self.advance();
+                Some(ast::TypeAnnotation::Bool)
+            }
+            Token::Int => {
+                self.advance();
+                Some(ast::TypeAnnotation::Int)
+            }
             // `option_type` is the keyword spelling — accept as a type annotation
             Token::Ident(ref s) if s == "option_type" => {
                 self.advance();

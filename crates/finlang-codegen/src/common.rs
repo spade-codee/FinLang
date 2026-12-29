@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use cranelift_codegen::isa::TargetIsa;
 use cranelift_codegen::ir::types as clif_types;
+use cranelift_codegen::isa::TargetIsa;
 use cranelift_codegen::settings::Configurable;
 use finlang_ir::IrType;
 
@@ -57,8 +57,8 @@ pub enum CodegenError {
 #[must_use]
 pub fn ir_type_to_clif(ty: IrType) -> cranelift_codegen::ir::Type {
     match ty {
-        IrType::F64  => clif_types::F64,
-        IrType::I64  => clif_types::I64,
+        IrType::F64 => clif_types::F64,
+        IrType::I64 => clif_types::I64,
         IrType::Bool => clif_types::I8,
     }
 }
@@ -91,8 +91,8 @@ pub fn make_isa() -> Result<Arc<dyn TargetIsa>, CodegenError> {
         .set("is_pic", "false")
         .map_err(|e| CodegenError::IsaSetup(e.to_string()))?;
 
-    let isa_builder = cranelift_native::builder()
-        .map_err(|e| CodegenError::IsaSetup(e.to_string()))?;
+    let isa_builder =
+        cranelift_native::builder().map_err(|e| CodegenError::IsaSetup(e.to_string()))?;
 
     isa_builder
         .finish(cranelift_codegen::settings::Flags::new(flag_builder))
@@ -111,18 +111,30 @@ pub fn make_isa() -> Result<Arc<dyn TargetIsa>, CodegenError> {
 pub fn stdlib_symbols() -> Vec<(&'static str, *const u8)> {
     use finlang_stdlib as s;
     vec![
-        ("finlang_black_scholes",   s::finlang_black_scholes   as *const u8),
-        ("finlang_bs_delta",        s::finlang_bs_delta        as *const u8),
-        ("finlang_bs_gamma",        s::finlang_bs_gamma        as *const u8),
-        ("finlang_bs_vega",         s::finlang_bs_vega         as *const u8),
-        ("finlang_bs_theta",        s::finlang_bs_theta        as *const u8),
-        ("finlang_bs_rho",          s::finlang_bs_rho          as *const u8),
-        ("finlang_implied_vol",     s::finlang_implied_vol     as *const u8),
-        ("finlang_bond_price",      s::finlang_bond_price      as *const u8),
-        ("finlang_bond_duration",   s::finlang_bond_duration   as *const u8),
-        ("finlang_pv01",            s::finlang_pv01            as *const u8),
-        ("finlang_discount_factor", s::finlang_discount_factor as *const u8),
-        ("finlang_forward_price",   s::finlang_forward_price   as *const u8),
+        (
+            "finlang_black_scholes",
+            s::finlang_black_scholes as *const u8,
+        ),
+        ("finlang_bs_delta", s::finlang_bs_delta as *const u8),
+        ("finlang_bs_gamma", s::finlang_bs_gamma as *const u8),
+        ("finlang_bs_vega", s::finlang_bs_vega as *const u8),
+        ("finlang_bs_theta", s::finlang_bs_theta as *const u8),
+        ("finlang_bs_rho", s::finlang_bs_rho as *const u8),
+        ("finlang_implied_vol", s::finlang_implied_vol as *const u8),
+        ("finlang_bond_price", s::finlang_bond_price as *const u8),
+        (
+            "finlang_bond_duration",
+            s::finlang_bond_duration as *const u8,
+        ),
+        ("finlang_pv01", s::finlang_pv01 as *const u8),
+        (
+            "finlang_discount_factor",
+            s::finlang_discount_factor as *const u8,
+        ),
+        (
+            "finlang_forward_price",
+            s::finlang_forward_price as *const u8,
+        ),
     ]
 }
 
@@ -150,18 +162,18 @@ pub fn stdlib_symbols() -> Vec<(&'static str, *const u8)> {
 pub fn stdlib_signature(name: &str) -> Option<(&'static [IrType], IrType)> {
     use IrType::{F64, I64};
     match name {
-        "finlang_black_scholes"   => Some((&[F64, F64, F64, F64, F64, I64], F64)),
-        "finlang_bs_delta"        => Some((&[F64, F64, F64, F64, F64, I64], F64)),
-        "finlang_bs_gamma"        => Some((&[F64, F64, F64, F64, F64],      F64)),
-        "finlang_bs_vega"         => Some((&[F64, F64, F64, F64, F64],      F64)),
-        "finlang_bs_theta"        => Some((&[F64, F64, F64, F64, F64, I64], F64)),
-        "finlang_bs_rho"          => Some((&[F64, F64, F64, F64, F64, I64], F64)),
-        "finlang_implied_vol"     => Some((&[F64, F64, F64, F64, F64, I64], F64)),
-        "finlang_bond_price"      => Some((&[F64, F64, F64, I64],           F64)),
-        "finlang_bond_duration"   => Some((&[F64, F64, F64, I64],           F64)),
-        "finlang_pv01"            => Some((&[F64, F64, F64, I64],           F64)),
-        "finlang_discount_factor" => Some((&[F64, F64],                     F64)),
-        "finlang_forward_price"   => Some((&[F64, F64, F64],                F64)),
+        "finlang_black_scholes" => Some((&[F64, F64, F64, F64, F64, I64], F64)),
+        "finlang_bs_delta" => Some((&[F64, F64, F64, F64, F64, I64], F64)),
+        "finlang_bs_gamma" => Some((&[F64, F64, F64, F64, F64], F64)),
+        "finlang_bs_vega" => Some((&[F64, F64, F64, F64, F64], F64)),
+        "finlang_bs_theta" => Some((&[F64, F64, F64, F64, F64, I64], F64)),
+        "finlang_bs_rho" => Some((&[F64, F64, F64, F64, F64, I64], F64)),
+        "finlang_implied_vol" => Some((&[F64, F64, F64, F64, F64, I64], F64)),
+        "finlang_bond_price" => Some((&[F64, F64, F64, I64], F64)),
+        "finlang_bond_duration" => Some((&[F64, F64, F64, I64], F64)),
+        "finlang_pv01" => Some((&[F64, F64, F64, I64], F64)),
+        "finlang_discount_factor" => Some((&[F64, F64], F64)),
+        "finlang_forward_price" => Some((&[F64, F64, F64], F64)),
         _ => None,
     }
 }

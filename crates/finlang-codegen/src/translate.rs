@@ -27,15 +27,13 @@
 
 use std::collections::HashMap;
 
-use cranelift_codegen::ir::{
-    types, AbiParam, InstBuilder,
-};
-use cranelift_codegen::ir::{FuncRef, Signature};
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
+use cranelift_codegen::ir::{types, AbiParam, InstBuilder};
+use cranelift_codegen::ir::{FuncRef, Signature};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{FuncId, Linkage, Module};
 
-use finlang_ir::{BlockId, IrFunction, IrProgram, IrType, Inst, ValueId};
+use finlang_ir::{BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
 use finlang_parser::ast::{BinOpKind, UnaryOpKind};
 
 use crate::common::{ir_type_to_clif, stdlib_signature, CodegenError};
@@ -49,16 +47,13 @@ pub fn ir_sig_to_clif<M: Module>(func: &IrFunction, module: &M) -> Signature {
     for (_, _, ty) in &func.params {
         sig.params.push(AbiParam::new(ir_type_to_clif(*ty)));
     }
-    sig.returns.push(AbiParam::new(ir_type_to_clif(func.return_ty)));
+    sig.returns
+        .push(AbiParam::new(ir_type_to_clif(func.return_ty)));
     sig
 }
 
 /// Build a Cranelift [`Signature`] from raw parameter/return [`IrType`] slices.
-pub fn raw_sig_to_clif<M: Module>(
-    params: &[IrType],
-    ret: IrType,
-    module: &M,
-) -> Signature {
+pub fn raw_sig_to_clif<M: Module>(params: &[IrType], ret: IrType, module: &M) -> Signature {
     let mut sig = module.make_signature();
     for &p in params {
         sig.params.push(AbiParam::new(ir_type_to_clif(p)));
@@ -120,16 +115,10 @@ pub fn translate_function<M: Module>(
         for inst in &bb.insts {
             match inst {
                 Inst::Phi { dst, .. } => {
-                    let ty = func
-                        .value_types
-                        .get(dst.0 as usize)
-                        .copied()
-                        .ok_or(CodegenError::Internal(format!(
-                            "phi dst v{} has no type entry",
-                            dst.0
-                        )))?;
-                    let clif_val =
-                        builder.append_block_param(clif_block, ir_type_to_clif(ty));
+                    let ty = func.value_types.get(dst.0 as usize).copied().ok_or(
+                        CodegenError::Internal(format!("phi dst v{} has no type entry", dst.0)),
+                    )?;
+                    let clif_val = builder.append_block_param(clif_block, ir_type_to_clif(ty));
                     value_map.insert(*dst, clif_val);
                     block_phi_dst.push(*dst);
                 }
@@ -150,7 +139,10 @@ pub fn translate_function<M: Module>(
     let entry_params = builder.block_params(entry_clif).to_vec();
     for (idx, (_, vid, _)) in func.params.iter().enumerate() {
         let clif_val = entry_params.get(idx).copied().ok_or_else(|| {
-            CodegenError::Internal(format!("param v{} has no block param at index {idx}", vid.0))
+            CodegenError::Internal(format!(
+                "param v{} has no block param at index {idx}",
+                vid.0
+            ))
         })?;
         value_map.insert(*vid, clif_val);
     }
@@ -230,9 +222,7 @@ pub fn translate_function<M: Module>(
                         .value_types
                         .get(lhs.0 as usize)
                         .copied()
-                        .ok_or_else(|| {
-                            CodegenError::Internal(format!("v{} has no type", lhs.0))
-                        })?;
+                        .ok_or_else(|| CodegenError::Internal(format!("v{} has no type", lhs.0)))?;
 
                     let result = emit_binop(&mut builder, *op, lv, rv, lhs_ty)?;
                     value_map.insert(*dst, result);
@@ -315,41 +305,29 @@ pub fn translate_function<M: Module>(
                 Inst::Jump { target } => {
                     saw_non_phi = true;
                     let target_clif = block_map[target];
-                    let jump_args = build_jump_args(
-                        bb.id,
-                        *target,
-                        &phi_args_for_jump,
-                        &value_map,
-                    )?;
+                    let jump_args =
+                        build_jump_args(bb.id, *target, &phi_args_for_jump, &value_map)?;
                     builder.ins().jump(target_clif, &jump_args);
                 }
 
-                Inst::Branch { cond, then_block, else_block } => {
+                Inst::Branch {
+                    cond,
+                    then_block,
+                    else_block,
+                } => {
                     saw_non_phi = true;
                     let cond_val = lookup_value(&value_map, *cond)?;
                     let then_clif = block_map[then_block];
                     let else_clif = block_map[else_block];
 
-                    let then_args = build_jump_args(
-                        bb.id,
-                        *then_block,
-                        &phi_args_for_jump,
-                        &value_map,
-                    )?;
-                    let else_args = build_jump_args(
-                        bb.id,
-                        *else_block,
-                        &phi_args_for_jump,
-                        &value_map,
-                    )?;
+                    let then_args =
+                        build_jump_args(bb.id, *then_block, &phi_args_for_jump, &value_map)?;
+                    let else_args =
+                        build_jump_args(bb.id, *else_block, &phi_args_for_jump, &value_map)?;
 
-                    builder.ins().brif(
-                        cond_val,
-                        then_clif,
-                        &then_args,
-                        else_clif,
-                        &else_args,
-                    );
+                    builder
+                        .ins()
+                        .brif(cond_val, then_clif, &then_args, else_clif, &else_args);
                 }
             }
         }
@@ -369,9 +347,10 @@ fn lookup_value(
     value_map: &HashMap<ValueId, cranelift_codegen::ir::Value>,
     vid: ValueId,
 ) -> Result<cranelift_codegen::ir::Value, CodegenError> {
-    value_map.get(&vid).copied().ok_or_else(|| {
-        CodegenError::Internal(format!("use of undefined SSA value v{}", vid.0))
-    })
+    value_map
+        .get(&vid)
+        .copied()
+        .ok_or_else(|| CodegenError::Internal(format!("use of undefined SSA value v{}", vid.0)))
 }
 
 /// Build the ordered list of Cranelift jump arguments when jumping from
@@ -401,31 +380,31 @@ fn emit_binop(
 ) -> Result<cranelift_codegen::ir::Value, CodegenError> {
     match lhs_ty {
         IrType::F64 => match op {
-            BinOpKind::Add  => Ok(builder.ins().fadd(lv, rv)),
-            BinOpKind::Sub  => Ok(builder.ins().fsub(lv, rv)),
-            BinOpKind::Mul  => Ok(builder.ins().fmul(lv, rv)),
-            BinOpKind::Div  => Ok(builder.ins().fdiv(lv, rv)),
-            BinOpKind::Mod  => Err(CodegenError::Unsupported("% on f64 is not defined")),
-            BinOpKind::Eq   => Ok(builder.ins().fcmp(FloatCC::Equal,            lv, rv)),
-            BinOpKind::NotEq => Ok(builder.ins().fcmp(FloatCC::NotEqual,        lv, rv)),
-            BinOpKind::Lt   => Ok(builder.ins().fcmp(FloatCC::LessThan,         lv, rv)),
-            BinOpKind::Gt   => Ok(builder.ins().fcmp(FloatCC::GreaterThan,      lv, rv)),
-            BinOpKind::LtEq => Ok(builder.ins().fcmp(FloatCC::LessThanOrEqual,  lv, rv)),
+            BinOpKind::Add => Ok(builder.ins().fadd(lv, rv)),
+            BinOpKind::Sub => Ok(builder.ins().fsub(lv, rv)),
+            BinOpKind::Mul => Ok(builder.ins().fmul(lv, rv)),
+            BinOpKind::Div => Ok(builder.ins().fdiv(lv, rv)),
+            BinOpKind::Mod => Err(CodegenError::Unsupported("% on f64 is not defined")),
+            BinOpKind::Eq => Ok(builder.ins().fcmp(FloatCC::Equal, lv, rv)),
+            BinOpKind::NotEq => Ok(builder.ins().fcmp(FloatCC::NotEqual, lv, rv)),
+            BinOpKind::Lt => Ok(builder.ins().fcmp(FloatCC::LessThan, lv, rv)),
+            BinOpKind::Gt => Ok(builder.ins().fcmp(FloatCC::GreaterThan, lv, rv)),
+            BinOpKind::LtEq => Ok(builder.ins().fcmp(FloatCC::LessThanOrEqual, lv, rv)),
             BinOpKind::GtEq => Ok(builder.ins().fcmp(FloatCC::GreaterThanOrEqual, lv, rv)),
             BinOpKind::And | BinOpKind::Or => {
                 Err(CodegenError::Unsupported("logical and/or on f64"))
             }
         },
         IrType::I64 => match op {
-            BinOpKind::Add  => Ok(builder.ins().iadd(lv, rv)),
-            BinOpKind::Sub  => Ok(builder.ins().isub(lv, rv)),
-            BinOpKind::Mul  => Ok(builder.ins().imul(lv, rv)),
-            BinOpKind::Div  => Ok(builder.ins().sdiv(lv, rv)),
-            BinOpKind::Mod  => Ok(builder.ins().srem(lv, rv)),
-            BinOpKind::Eq   => Ok(builder.ins().icmp(IntCC::Equal,          lv, rv)),
-            BinOpKind::NotEq => Ok(builder.ins().icmp(IntCC::NotEqual,      lv, rv)),
-            BinOpKind::Lt   => Ok(builder.ins().icmp(IntCC::SignedLessThan, lv, rv)),
-            BinOpKind::Gt   => Ok(builder.ins().icmp(IntCC::SignedGreaterThan, lv, rv)),
+            BinOpKind::Add => Ok(builder.ins().iadd(lv, rv)),
+            BinOpKind::Sub => Ok(builder.ins().isub(lv, rv)),
+            BinOpKind::Mul => Ok(builder.ins().imul(lv, rv)),
+            BinOpKind::Div => Ok(builder.ins().sdiv(lv, rv)),
+            BinOpKind::Mod => Ok(builder.ins().srem(lv, rv)),
+            BinOpKind::Eq => Ok(builder.ins().icmp(IntCC::Equal, lv, rv)),
+            BinOpKind::NotEq => Ok(builder.ins().icmp(IntCC::NotEqual, lv, rv)),
+            BinOpKind::Lt => Ok(builder.ins().icmp(IntCC::SignedLessThan, lv, rv)),
+            BinOpKind::Gt => Ok(builder.ins().icmp(IntCC::SignedGreaterThan, lv, rv)),
             BinOpKind::LtEq => Ok(builder.ins().icmp(IntCC::SignedLessThanOrEqual, lv, rv)),
             BinOpKind::GtEq => Ok(builder.ins().icmp(IntCC::SignedGreaterThanOrEqual, lv, rv)),
             BinOpKind::And | BinOpKind::Or => {
@@ -434,8 +413,8 @@ fn emit_binop(
         },
         IrType::Bool => match op {
             BinOpKind::And => Ok(builder.ins().band(lv, rv)),
-            BinOpKind::Or  => Ok(builder.ins().bor(lv, rv)),
-            BinOpKind::Eq  => Ok(builder.ins().icmp(IntCC::Equal,    lv, rv)),
+            BinOpKind::Or => Ok(builder.ins().bor(lv, rv)),
+            BinOpKind::Eq => Ok(builder.ins().icmp(IntCC::Equal, lv, rv)),
             BinOpKind::NotEq => Ok(builder.ins().icmp(IntCC::NotEqual, lv, rv)),
             other => Err(CodegenError::Unsupported(binop_name_for_bool(other))),
         },
@@ -445,13 +424,13 @@ fn emit_binop(
 /// Return a static string naming a `BinOpKind` for error messages.
 fn binop_name_for_bool(op: BinOpKind) -> &'static str {
     match op {
-        BinOpKind::Add  => "add on bool",
-        BinOpKind::Sub  => "sub on bool",
-        BinOpKind::Mul  => "mul on bool",
-        BinOpKind::Div  => "div on bool",
-        BinOpKind::Mod  => "mod on bool",
-        BinOpKind::Lt   => "lt on bool",
-        BinOpKind::Gt   => "gt on bool",
+        BinOpKind::Add => "add on bool",
+        BinOpKind::Sub => "sub on bool",
+        BinOpKind::Mul => "mul on bool",
+        BinOpKind::Div => "div on bool",
+        BinOpKind::Mod => "mod on bool",
+        BinOpKind::Lt => "lt on bool",
+        BinOpKind::Gt => "gt on bool",
         BinOpKind::LtEq => "lteq on bool",
         BinOpKind::GtEq => "gteq on bool",
         _ => "unsupported binop on bool",
@@ -466,18 +445,14 @@ fn emit_unary(
     operand_ty: IrType,
 ) -> Result<cranelift_codegen::ir::Value, CodegenError> {
     match (op, operand_ty) {
-        (UnaryOpKind::Neg, IrType::F64)  => Ok(builder.ins().fneg(ov)),
-        (UnaryOpKind::Neg, IrType::I64)  => Ok(builder.ins().ineg(ov)),
+        (UnaryOpKind::Neg, IrType::F64) => Ok(builder.ins().fneg(ov)),
+        (UnaryOpKind::Neg, IrType::I64) => Ok(builder.ins().ineg(ov)),
         (UnaryOpKind::Not, IrType::Bool) => {
             // Boolean NOT: XOR with 1 (flips the least-significant bit of the i8).
             Ok(builder.ins().bxor_imm(ov, 1))
         }
-        (UnaryOpKind::Neg, IrType::Bool) => {
-            Err(CodegenError::Unsupported("neg on bool"))
-        }
-        (UnaryOpKind::Not, _) => {
-            Err(CodegenError::Unsupported("logical not on non-bool"))
-        }
+        (UnaryOpKind::Neg, IrType::Bool) => Err(CodegenError::Unsupported("neg on bool")),
+        (UnaryOpKind::Not, _) => Err(CodegenError::Unsupported("logical not on non-bool")),
     }
 }
 
@@ -508,9 +483,7 @@ fn resolve_callee<M: Module>(
                 .functions
                 .iter()
                 .find(|f| f.name == callee)
-                .ok_or_else(|| {
-                    CodegenError::Internal(format!("unknown callee '{callee}'"))
-                })?;
+                .ok_or_else(|| CodegenError::Internal(format!("unknown callee '{callee}'")))?;
             ir_sig_to_clif(callee_ir, module)
         };
 

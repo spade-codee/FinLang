@@ -15,8 +15,7 @@ fn read_example(name: &str) -> String {
     let path = std::path::Path::new(&manifest)
         .join("../../examples")
         .join(name);
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
 fn assert_clean(result: &ParseResult, file: &str) {

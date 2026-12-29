@@ -13,8 +13,7 @@ fn examples_dir() -> PathBuf {
 
 fn read_example(name: &str) -> String {
     let path = examples_dir().join(name);
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
 #[test]

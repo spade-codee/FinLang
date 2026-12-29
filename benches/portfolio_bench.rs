@@ -36,7 +36,11 @@ const VAR_CALCULATION: &str = include_str!("../examples/var_calculation.fin");
 /// fixtures are known-good so an error here is a real test failure.
 fn build_ir(source: &str) -> IrProgram {
     let parsed = parse_str(source);
-    assert!(parsed.errors.is_empty(), "parse errors: {:?}", parsed.errors);
+    assert!(
+        parsed.errors.is_empty(),
+        "parse errors: {:?}",
+        parsed.errors
+    );
     let types = check(&parsed.items);
     assert!(types.errors.is_empty(), "type errors: {:?}", types.errors);
     let mut prog = lower(&parsed.items, &types).expect("lower");

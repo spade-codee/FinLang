@@ -47,10 +47,8 @@ mod inner {
         /// supported by Cranelift.
         pub fn new() -> Result<Self, CodegenError> {
             let isa = make_isa()?;
-            let mut jit_builder = JITBuilder::with_isa(
-                isa,
-                cranelift_module::default_libcall_names(),
-            );
+            let mut jit_builder =
+                JITBuilder::with_isa(isa, cranelift_module::default_libcall_names());
             // Register every finlang_* stdlib symbol as an in-process pointer.
             for (name, ptr) in stdlib_symbols() {
                 jit_builder.symbol(name, ptr);
@@ -58,7 +56,11 @@ mod inner {
             let module = JITModule::new(jit_builder);
             let ctx = module.make_context();
             let fb_ctx = FunctionBuilderContext::new();
-            Ok(Self { module, ctx, fb_ctx })
+            Ok(Self {
+                module,
+                ctx,
+                fb_ctx,
+            })
         }
 
         /// Compile an [`IrProgram`] to native code and return a [`JitProgram`]
@@ -104,7 +106,8 @@ mod inner {
             }
 
             // ── Finalise all definitions (patches relocations). ───────────────
-            self.module.finalize_definitions()
+            self.module
+                .finalize_definitions()
                 .map_err(|e| CodegenError::ModuleError(e.to_string()))?;
 
             // ── Locate __main__. ──────────────────────────────────────────────
@@ -155,16 +158,14 @@ mod inner {
                     // (`ir_sig_to_clif` for a zero-param f64-returning function),
                     // and `extern "C"` matches the default calling convention
                     // used by `JITModule` on all supported targets.
-                    let f: extern "C" fn() -> f64 =
-                        unsafe { std::mem::transmute(self.main_ptr) };
+                    let f: extern "C" fn() -> f64 = unsafe { std::mem::transmute(self.main_ptr) };
                     ScalarValue::F64(f())
                 }
                 IrType::I64 => {
                     // SAFETY: same as the F64 branch above; the signature
                     // `() -> i64` matches the declared Cranelift function
                     // signature for an i64-returning __main__.
-                    let f: extern "C" fn() -> i64 =
-                        unsafe { std::mem::transmute(self.main_ptr) };
+                    let f: extern "C" fn() -> i64 = unsafe { std::mem::transmute(self.main_ptr) };
                     ScalarValue::I64(f())
                 }
                 IrType::Bool => {
@@ -172,8 +173,7 @@ mod inner {
                     // `() -> i8` matches the declared Cranelift function
                     // signature for a bool (i8)-returning __main__.  A non-zero
                     // return value is treated as true.
-                    let f: extern "C" fn() -> i8 =
-                        unsafe { std::mem::transmute(self.main_ptr) };
+                    let f: extern "C" fn() -> i8 = unsafe { std::mem::transmute(self.main_ptr) };
                     ScalarValue::Bool(f() != 0)
                 }
             }

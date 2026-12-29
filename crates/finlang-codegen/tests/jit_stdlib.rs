@@ -17,9 +17,10 @@ fn jit_option_pricing() {
     //   black_scholes(105.0, 100.0, 0.20, 0.05, 0.5, Call)
     let expected = black_scholes(105.0, 100.0, 0.20, 0.05, 0.5, OptionType::Call);
 
-    let src = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/option_pricing.fin"),
-    )
+    let src = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/option_pricing.fin"
+    ))
     .expect("read option_pricing.fin");
 
     let prog = common::compile_source(&src);
@@ -50,9 +51,10 @@ fn jit_bond_portfolio() {
     let bond_b = bond_price(10000.0, 0.03, 0.035, 20);
     let expected = bond_a + bond_b;
 
-    let src = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/bond_portfolio.fin"),
-    )
+    let src = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/bond_portfolio.fin"
+    ))
     .expect("read bond_portfolio.fin");
 
     let prog = common::compile_source(&src);
@@ -90,9 +92,10 @@ fn jit_var_calculation() {
     let move_size = 0.20_f64 * 1.645_f64;
     let expected = (position * delta) * move_size;
 
-    let src = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/var_calculation.fin"),
-    )
+    let src = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/var_calculation.fin"
+    ))
     .expect("read var_calculation.fin");
 
     let prog = common::compile_source(&src);

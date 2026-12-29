@@ -79,7 +79,11 @@ impl AotEngine {
         let ctx = module.make_context();
         let fb_ctx = FunctionBuilderContext::new();
 
-        Ok(Self { module, ctx, fb_ctx })
+        Ok(Self {
+            module,
+            ctx,
+            fb_ctx,
+        })
     }
 
     /// Compile an [`IrProgram`] and return the raw object-file bytes.

@@ -40,6 +40,6 @@ pub mod common;
 pub mod jit;
 pub mod translate;
 
+pub use aot::AotEngine;
 pub use common::{ir_type_to_clif, stdlib_signature, stdlib_symbols, CodegenError};
 pub use jit::{JitEngine, JitProgram, ScalarValue};
-pub use aot::AotEngine;

@@ -92,45 +92,35 @@ impl ParseError {
         let range = span.start..span.end;
 
         match self {
-            ParseError::UnexpectedToken { expected, found, .. } => {
-                Diagnostic::error()
-                    .with_message(format!("expected {expected}, found '{found}'"))
-                    .with_labels(vec![
-                        Label::primary((), range).with_message("unexpected token here"),
-                    ])
-            }
-            ParseError::UnexpectedEof { expected, .. } => {
-                Diagnostic::error()
-                    .with_message(format!("unexpected end of file: expected {expected}"))
-                    .with_labels(vec![
-                        Label::primary((), range).with_message("file ends here"),
-                    ])
-            }
-            ParseError::ChainedComparison { .. } => {
-                Diagnostic::error()
-                    .with_message(
-                        "comparison operators cannot be chained — \
+            ParseError::UnexpectedToken {
+                expected, found, ..
+            } => Diagnostic::error()
+                .with_message(format!("expected {expected}, found '{found}'"))
+                .with_labels(vec![
+                    Label::primary((), range).with_message("unexpected token here")
+                ]),
+            ParseError::UnexpectedEof { expected, .. } => Diagnostic::error()
+                .with_message(format!("unexpected end of file: expected {expected}"))
+                .with_labels(vec![
+                    Label::primary((), range).with_message("file ends here")
+                ]),
+            ParseError::ChainedComparison { .. } => Diagnostic::error()
+                .with_message(
+                    "comparison operators cannot be chained — \
                          use parentheses or && to combine",
-                    )
-                    .with_labels(vec![
-                        Label::primary((), range).with_message("chained comparison here"),
-                    ])
-                    .with_notes(vec!["try `(a < b) && (b < c)` instead".to_owned()])
-            }
-            ParseError::InvalidTypeAnnotation { msg, .. } => {
-                Diagnostic::error()
-                    .with_message("invalid type annotation")
-                    .with_labels(vec![
-                        Label::primary((), range).with_message(msg.as_str()),
-                    ])
-            }
-            ParseError::LexErrorBubbled { msg, .. } => {
-                Diagnostic::error()
-                    .with_message(format!("lex error: {msg}"))
-                    .with_labels(vec![
-                        Label::primary((), range).with_message("bad token here"),
-                    ])
-            }
+                )
+                .with_labels(vec![
+                    Label::primary((), range).with_message("chained comparison here")
+                ])
+                .with_notes(vec!["try `(a < b) && (b < c)` instead".to_owned()]),
+            ParseError::InvalidTypeAnnotation { msg, .. } => Diagnostic::error()
+                .with_message("invalid type annotation")
+                .with_labels(vec![Label::primary((), range).with_message(msg.as_str())]),
+            ParseError::LexErrorBubbled { msg, .. } => Diagnostic::error()
+                .with_message(format!("lex error: {msg}"))
+                .with_labels(vec![
+                    Label::primary((), range).with_message("bad token here")
+                ]),
         }
     }
 }
@@ -165,8 +155,7 @@ pub fn render_error(file_name: &str, source: &str, error: &ParseError) -> String
     let mut buf = Vec::<u8>::new();
     {
         let mut writer = NoColor::new(&mut buf);
-        term::emit(&mut writer, &config, &file, &diag)
-            .unwrap_or_default();
+        term::emit(&mut writer, &config, &file, &diag).unwrap_or_default();
     }
     String::from_utf8(buf).unwrap_or_default()
 }

@@ -149,7 +149,12 @@ impl TypeChecker {
 
     fn check_item(&mut self, item: &Item) {
         match item {
-            Item::LetDecl { name, ty, value, span } => {
+            Item::LetDecl {
+                name,
+                ty,
+                value,
+                span,
+            } => {
                 let expected = ty.as_ref().map(annotation_to_fin_type);
                 let val_ty = self.check_expr(value, expected.as_ref());
                 let bound_ty = expected.unwrap_or_else(|| val_ty.clone());
@@ -162,7 +167,13 @@ impl TypeChecker {
                 self.symbols.insert(name.clone(), bound_ty);
             }
 
-            Item::FnDef { name, params, return_ty, body, span } => {
+            Item::FnDef {
+                name,
+                params,
+                return_ty,
+                body,
+                span,
+            } => {
                 let ret_ty = annotation_to_fin_type(return_ty);
                 // Build function type and register it so the function is
                 // callable recursively / from later declarations.
@@ -199,7 +210,11 @@ impl TypeChecker {
                 }
             }
 
-            Item::PortfolioDef { name: _, legs, span } => {
+            Item::PortfolioDef {
+                name: _,
+                legs,
+                span,
+            } => {
                 self.symbols.push_scope();
                 for leg in legs {
                     self.check_portfolio_leg(leg);
@@ -232,7 +247,12 @@ impl TypeChecker {
     /// Type-check a statement, returning the type it contributes (or Unknown).
     fn check_stmt(&mut self, stmt: &Stmt) {
         match stmt {
-            Stmt::Let { name, ty, value, span } => {
+            Stmt::Let {
+                name,
+                ty,
+                value,
+                span,
+            } => {
                 let expected = ty.as_ref().map(annotation_to_fin_type);
                 let val_ty = self.check_expr(value, expected.as_ref());
                 let bound_ty = if let Some(ann) = expected {
@@ -263,7 +283,12 @@ impl TypeChecker {
                 }
             }
 
-            Stmt::For { var, iter, body, span } => {
+            Stmt::For {
+                var,
+                iter,
+                body,
+                span,
+            } => {
                 let iter_ty = self.check_expr(iter, None);
                 // Determine the element type.
                 let elem_ty = match &iter_ty {
@@ -372,7 +397,11 @@ impl TypeChecker {
             }
 
             // ── Unary operations ──────────────────────────────────────────────
-            Expr::UnaryOp { op, expr: inner, span: _ } => {
+            Expr::UnaryOp {
+                op,
+                expr: inner,
+                span: _,
+            } => {
                 let inner_ty = self.check_expr(inner, expected);
                 match op {
                     UnaryOpKind::Neg => {
@@ -399,19 +428,26 @@ impl TypeChecker {
             }
 
             // ── Function calls ────────────────────────────────────────────────
-            Expr::Call { name, args, span } => {
-                self.check_call(name, args, *span)
-            }
+            Expr::Call { name, args, span } => self.check_call(name, args, *span),
 
             // ── Casts ─────────────────────────────────────────────────────────
-            Expr::Cast { expr: inner, ty, span } => {
+            Expr::Cast {
+                expr: inner,
+                ty,
+                span,
+            } => {
                 let target = annotation_to_fin_type(ty);
                 let inner_ty = self.check_expr(inner, Some(&target));
                 self.check_cast(inner_ty, target, *span)
             }
 
             // ── If expressions ────────────────────────────────────────────────
-            Expr::If { cond, then_branch, else_branch, span } => {
+            Expr::If {
+                cond,
+                then_branch,
+                else_branch,
+                span,
+            } => {
                 let cond_ty = self.check_expr(cond, Some(&FinType::Bool));
                 if cond_ty != FinType::Bool
                     && cond_ty != FinType::Unknown
@@ -431,7 +467,7 @@ impl TypeChecker {
 
                 if let Some(else_expr) = else_branch {
                     let _ = else_expr; // already checked above
-                    // If both branches are typed and disagree, emit an error.
+                                       // If both branches are typed and disagree, emit an error.
                     if then_ty != FinType::Unknown
                         && else_ty != FinType::Unknown
                         && !types_compatible(&then_ty, &else_ty)
@@ -467,7 +503,11 @@ impl TypeChecker {
             }
 
             // ── Index expressions ─────────────────────────────────────────────
-            Expr::Index { expr: coll, index, span: _ } => {
+            Expr::Index {
+                expr: coll,
+                index,
+                span: _,
+            } => {
                 let coll_ty = self.check_expr(coll, None);
                 let idx_ty = self.check_expr(index, Some(&FinType::Int));
 

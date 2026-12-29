@@ -106,7 +106,8 @@ impl LanguageServer for Backend {
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
         let doc = params.text_document;
         self.documents.open(doc.uri.clone(), &doc.text, doc.version);
-        self.refresh_diagnostics(doc.uri, &doc.text, doc.version).await;
+        self.refresh_diagnostics(doc.uri, &doc.text, doc.version)
+            .await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
@@ -139,10 +140,7 @@ impl LanguageServer for Backend {
         Ok(response.flatten())
     }
 
-    async fn completion(
-        &self,
-        params: CompletionParams,
-    ) -> RpcResult<Option<CompletionResponse>> {
+    async fn completion(&self, params: CompletionParams) -> RpcResult<Option<CompletionResponse>> {
         let uri = params.text_document_position.text_document.uri;
         let items = self.documents.with(&uri, |doc| {
             let source = doc.text();

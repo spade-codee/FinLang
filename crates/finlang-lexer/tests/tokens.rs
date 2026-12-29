@@ -337,10 +337,7 @@ fn ident_starts_with_kw_return() {
 
 #[test]
 fn string_simple() {
-    assert_eq!(
-        single(r#""hello""#),
-        Token::StringLit("hello".to_owned())
-    );
+    assert_eq!(single(r#""hello""#), Token::StringLit("hello".to_owned()));
 }
 
 #[test]
@@ -361,10 +358,7 @@ fn string_escape_quote() {
 
 #[test]
 fn string_escape_backslash() {
-    assert_eq!(
-        single(r#""a\\b""#),
-        Token::StringLit("a\\b".to_owned())
-    );
+    assert_eq!(single(r#""a\\b""#), Token::StringLit("a\\b".to_owned()));
 }
 
 #[test]
