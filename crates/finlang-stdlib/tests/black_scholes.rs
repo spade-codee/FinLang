@@ -115,12 +115,9 @@ fn intrinsic_at_expiry_put_itm() {
 }
 
 #[test]
-fn zero_vol_collapses_to_intrinsic() {
-    // With vol = 0 and t > 0, the only thing that matters is whether S is
-    // above the strike — but the model still returns intrinsic per the
-    // documented convention.
+fn zero_vol_is_the_discounted_forward_payoff() {
     let p = black_scholes(110.0, 100.0, 0.0, 0.05, 1.0, OptionType::Call);
-    assert!((p - 10.0).abs() < PARITY_EPS);
+    assert!((p - (110.0 - 100.0 * (-0.05_f64).exp())).abs() < 1e-12);
 }
 
 #[test]
@@ -138,4 +135,48 @@ fn greeks_zero_at_expiry() {
 fn negative_spot_is_nan() {
     let p = black_scholes(-1.0, 100.0, 0.2, 0.05, 1.0, OptionType::Call);
     assert!(p.is_nan());
+}
+
+// With vol = 0 the payoff is certain, so the value is the discounted payoff at
+// the forward, not today's intrinsic value.
+#[test]
+fn zero_vol_matches_the_small_vol_limit() {
+    let (r, t, tiny) = (0.05, 1.0, 1e-6);
+    for spot in [80.0, 100.0, 120.0] {
+        for opt in [OptionType::Call, OptionType::Put] {
+            for f in [black_scholes, bs_delta, bs_theta, bs_rho] {
+                let at_zero = f(spot, 100.0, 0.0, r, t, opt);
+                let near_zero = f(spot, 100.0, tiny, r, t, opt);
+                assert!(
+                    (at_zero - near_zero).abs() < 1e-6,
+                    "spot {spot} {opt:?}: {at_zero} vs {near_zero}"
+                );
+            }
+        }
+    }
+    let atm = black_scholes(100.0, 100.0, 0.0, r, t, OptionType::Call);
+    assert!((atm - 4.877_057_549_928_594).abs() < 1e-12);
+}
+
+#[test]
+fn zero_vol_keeps_put_call_parity() {
+    let (s, k, r, t) = (100.0, 95.0, 0.03, 2.0);
+    let call = black_scholes(s, k, 0.0, r, t, OptionType::Call);
+    let put = black_scholes(s, k, 0.0, r, t, OptionType::Put);
+    assert!((call - put - (s - k * (-r * t).exp())).abs() < 1e-12);
+}
+
+#[test]
+fn nan_and_negative_vol_are_not_priced() {
+    let nan = f64::NAN;
+    for (vol, r, t) in [
+        (nan, 0.05, 1.0),
+        (0.2, nan, 1.0),
+        (0.2, 0.05, nan),
+        (-0.2, 0.05, 1.0),
+    ] {
+        assert!(black_scholes(100.0, 90.0, vol, r, t, OptionType::Call).is_nan());
+        assert!(bs_delta(100.0, 90.0, vol, r, t, OptionType::Put).is_nan());
+        assert!(bs_vega(100.0, 90.0, vol, r, t).is_nan());
+    }
 }

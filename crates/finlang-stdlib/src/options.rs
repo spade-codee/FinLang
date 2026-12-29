@@ -21,9 +21,12 @@
 //!
 //! * `spot <= 0.0` -> `NaN` (lognormal model is undefined for non-positive
 //!   spot).
-//! * `t <= 0.0` or `vol <= 0.0` -> price collapses to intrinsic value; Greeks
-//!   collapse to their degenerate limits (delta is the in-the-money
-//!   indicator; gamma, vega, theta, rho all zero).
+//! * `NaN` in any argument, or `vol < 0.0` -> `NaN`.
+//! * `t <= 0.0` -> the option has expired: price is intrinsic value, delta is
+//!   the in-the-money indicator, and the other Greeks are zero.
+//! * `vol == 0.0` with `t > 0.0` -> the payoff is certain, so the price is the
+//!   discounted payoff at the forward, `max(S - K*exp(-r*t), 0)` for a call.
+//!   This is the limit of the formula as `vol -> 0`. Gamma and vega are zero.
 
 use crate::normal::{norm_cdf, norm_pdf};
 use crate::OptionType;
@@ -51,13 +54,36 @@ fn intrinsic(spot: f64, strike: f64, opt: OptionType) -> f64 {
     }
 }
 
+/// True if the inputs have no Black-Scholes value: a non-positive spot or
+/// strike, a negative volatility, or `NaN` anywhere.
+#[inline]
+fn invalid(spot: f64, strike: f64, vol: f64, r: f64, t: f64) -> bool {
+    !(spot > 0.0) || !(strike > 0.0) || !(vol >= 0.0) || r.is_nan() || t.is_nan()
+}
+
+/// In-the-money indicator: 1 if `spot > strike`, 0 if below, 0.5 at the strike
+/// as a symmetric convention.
+#[inline]
+fn call_exercise(spot: f64, strike: f64) -> f64 {
+    if spot > strike {
+        1.0
+    } else if spot < strike {
+        0.0
+    } else {
+        0.5
+    }
+}
+
 /// Black-Scholes price of a European option.
 pub fn black_scholes(spot: f64, strike: f64, vol: f64, r: f64, t: f64, opt: OptionType) -> f64 {
-    if !(spot > 0.0) || !(strike > 0.0) {
+    if invalid(spot, strike, vol, r, t) {
         return f64::NAN;
     }
-    if !(t > 0.0) || !(vol > 0.0) {
+    if t <= 0.0 {
         return intrinsic(spot, strike, opt);
+    }
+    if vol == 0.0 {
+        return intrinsic(spot, strike * libm::exp(-r * t), opt);
     }
     let d1 = d1(spot, strike, vol, r, t);
     let d2 = d2_from_d1(d1, vol, t);
@@ -70,32 +96,14 @@ pub fn black_scholes(spot: f64, strike: f64, vol: f64, r: f64, t: f64, opt: Opti
 
 /// Black-Scholes delta: `dPrice / dSpot`.
 pub fn bs_delta(spot: f64, strike: f64, vol: f64, r: f64, t: f64, opt: OptionType) -> f64 {
-    if !(spot > 0.0) || !(strike > 0.0) {
+    if invalid(spot, strike, vol, r, t) {
         return f64::NAN;
     }
-    if !(t > 0.0) || !(vol > 0.0) {
-        // Limit as t->0 or vol->0: delta is the in-the-money indicator. At the
-        // strike we return 0.5 for the call / -0.5 for the put as a symmetric
-        // convention; this branch is rarely hit in practice.
+    if t <= 0.0 || vol == 0.0 {
+        let call = call_exercise(spot, strike * libm::exp(-r * t.max(0.0)));
         return match opt {
-            OptionType::Call => {
-                if spot > strike {
-                    1.0
-                } else if spot < strike {
-                    0.0
-                } else {
-                    0.5
-                }
-            }
-            OptionType::Put => {
-                if spot < strike {
-                    -1.0
-                } else if spot > strike {
-                    0.0
-                } else {
-                    -0.5
-                }
-            }
+            OptionType::Call => call,
+            OptionType::Put => call - 1.0,
         };
     }
     let d1 = d1(spot, strike, vol, r, t);
@@ -107,10 +115,10 @@ pub fn bs_delta(spot: f64, strike: f64, vol: f64, r: f64, t: f64, opt: OptionTyp
 
 /// Black-Scholes gamma: `d^2 Price / dSpot^2`. Identical for calls and puts.
 pub fn bs_gamma(spot: f64, strike: f64, vol: f64, r: f64, t: f64) -> f64 {
-    if !(spot > 0.0) || !(strike > 0.0) {
+    if invalid(spot, strike, vol, r, t) {
         return f64::NAN;
     }
-    if !(t > 0.0) || !(vol > 0.0) {
+    if t <= 0.0 || vol == 0.0 {
         return 0.0;
     }
     let d1 = d1(spot, strike, vol, r, t);
@@ -120,10 +128,10 @@ pub fn bs_gamma(spot: f64, strike: f64, vol: f64, r: f64, t: f64) -> f64 {
 /// Black-Scholes vega: `dPrice / dVol`. Identical for calls and puts. Returned
 /// in price units per unit vol (multiply by `0.01` for "per vol point").
 pub fn bs_vega(spot: f64, strike: f64, vol: f64, r: f64, t: f64) -> f64 {
-    if !(spot > 0.0) || !(strike > 0.0) {
+    if invalid(spot, strike, vol, r, t) {
         return f64::NAN;
     }
-    if !(t > 0.0) || !(vol > 0.0) {
+    if t <= 0.0 || vol == 0.0 {
         return 0.0;
     }
     let d1 = d1(spot, strike, vol, r, t);
@@ -133,11 +141,19 @@ pub fn bs_vega(spot: f64, strike: f64, vol: f64, r: f64, t: f64) -> f64 {
 /// Black-Scholes theta: `dPrice / dt`. Per year — divide by `365.0` for "per
 /// calendar day".
 pub fn bs_theta(spot: f64, strike: f64, vol: f64, r: f64, t: f64, opt: OptionType) -> f64 {
-    if !(spot > 0.0) || !(strike > 0.0) {
+    if invalid(spot, strike, vol, r, t) {
         return f64::NAN;
     }
-    if !(t > 0.0) || !(vol > 0.0) {
+    if t <= 0.0 {
         return 0.0;
+    }
+    if vol == 0.0 {
+        let disc_strike = strike * libm::exp(-r * t);
+        let call = call_exercise(spot, disc_strike);
+        return match opt {
+            OptionType::Call => -r * disc_strike * call,
+            OptionType::Put => r * disc_strike * (1.0 - call),
+        };
     }
     let d1 = d1(spot, strike, vol, r, t);
     let d2 = d2_from_d1(d1, vol, t);
@@ -152,16 +168,19 @@ pub fn bs_theta(spot: f64, strike: f64, vol: f64, r: f64, t: f64, opt: OptionTyp
 /// Black-Scholes rho: `dPrice / dr`. Per unit rate — multiply by `0.01` for
 /// "per 1% rate move".
 pub fn bs_rho(spot: f64, strike: f64, vol: f64, r: f64, t: f64, opt: OptionType) -> f64 {
-    if !(spot > 0.0) || !(strike > 0.0) {
+    if invalid(spot, strike, vol, r, t) {
         return f64::NAN;
     }
-    if !(t > 0.0) {
+    if t <= 0.0 {
         return 0.0;
     }
-    if !(vol > 0.0) {
-        // With t > 0 but vol = 0 the option is a deterministic forward; rho
-        // is well-defined but Greeks above zero this out for simplicity.
-        return 0.0;
+    if vol == 0.0 {
+        let disc_strike = strike * libm::exp(-r * t);
+        let call = call_exercise(spot, disc_strike);
+        return match opt {
+            OptionType::Call => t * disc_strike * call,
+            OptionType::Put => -t * disc_strike * (1.0 - call),
+        };
     }
     let d1 = d1(spot, strike, vol, r, t);
     let d2 = d2_from_d1(d1, vol, t);
