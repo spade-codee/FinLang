@@ -59,6 +59,13 @@ pub enum ParseError {
         msg: String,
     },
 
+    /// An expression is nested too deeply, or chains too many operators.
+    #[error("expression is too complex at {span}")]
+    ExpressionTooComplex {
+        /// Where the limit was reached.
+        span: Span,
+    },
+
     /// A [`Token::LexError`] was encountered in the token stream.
     ///
     /// The lexer never fails; it encodes bad input as `LexError` tokens.
@@ -81,6 +88,7 @@ impl ParseError {
             ParseError::UnexpectedToken { span, .. }
             | ParseError::UnexpectedEof { span, .. }
             | ParseError::ChainedComparison { span }
+            | ParseError::ExpressionTooComplex { span }
             | ParseError::InvalidTypeAnnotation { span, .. }
             | ParseError::LexErrorBubbled { span, .. } => *span,
         }
@@ -113,6 +121,12 @@ impl ParseError {
                     Label::primary((), range).with_message("chained comparison here")
                 ])
                 .with_notes(vec!["try `(a < b) && (b < c)` instead".to_owned()]),
+            ParseError::ExpressionTooComplex { .. } => Diagnostic::error()
+                .with_message("expression is too complex")
+                .with_labels(vec![
+                    Label::primary((), range).with_message("limit reached here")
+                ])
+                .with_notes(vec!["split it up with `let` bindings".to_owned()]),
             ParseError::InvalidTypeAnnotation { msg, .. } => Diagnostic::error()
                 .with_message("invalid type annotation")
                 .with_labels(vec![Label::primary((), range).with_message(msg.as_str())]),
