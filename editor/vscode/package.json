@@ -4,7 +4,7 @@
   "description": "Syntax highlighting and language server support for FinLang — a statically-typed compiled DSL for financial risk expressions.",
   "version": "0.1.0",
   "publisher": "finlang",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/finlang/finlang"
