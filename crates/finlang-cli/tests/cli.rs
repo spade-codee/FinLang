@@ -71,8 +71,8 @@ fn run_var_calculation_prints_expected_value() {
     let (code, out, err) = run(&["run", path.to_str().unwrap()]);
     assert_eq!(code, 0, "stderr was:\n{err}");
     assert!(
-        out.contains("180.86"),
-        "expected stdout to contain `180.86`, got:\n{out}"
+        out.contains("11.393"),
+        "expected stdout to contain `11.393`, got:\n{out}"
     );
 }
 

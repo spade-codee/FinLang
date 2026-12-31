@@ -6,8 +6,8 @@ use anyhow::{Context, Result};
 use colored::Colorize;
 use finlang_codegen::{JitEngine, ScalarValue};
 
-use crate::diag::report;
-use crate::pipeline::{compile_to_ir, PipelineError};
+use crate::diag::{report, warn};
+use crate::pipeline::{compile_to_ir, execute, PipelineError};
 
 /// Read `path`, run the full pipeline, JIT compile, and execute `__main__`.
 ///
@@ -29,6 +29,7 @@ pub fn run_file(path: &Path, quiet: bool) -> Result<i32> {
             return Ok(1);
         }
     };
+    warn(&out.warnings, quiet);
 
     let mut engine = match JitEngine::new() {
         Ok(e) => e,
@@ -45,9 +46,16 @@ pub fn run_file(path: &Path, quiet: bool) -> Result<i32> {
         }
     };
 
-    let value = program.run();
-    print_value(value, quiet);
-    Ok(0)
+    match execute(&program) {
+        Ok(value) => {
+            print_value(value, quiet);
+            Ok(0)
+        }
+        Err(e) => {
+            report(&file_name, &source, &e, quiet);
+            Ok(1)
+        }
+    }
 }
 
 /// Pretty-print a [`ScalarValue`] to stdout.

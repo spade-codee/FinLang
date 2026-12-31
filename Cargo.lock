@@ -585,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-cli"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -605,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-codegen"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "cranelift-codegen",
@@ -625,7 +625,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-ir"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "finlang-lexer",
  "finlang-parser",
@@ -636,7 +636,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-lexer"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "finlang-lexer",
  "insta",
@@ -647,7 +647,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-lsp"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "dashmap",
@@ -664,7 +664,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-parser"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "codespan-reporting",
  "finlang-lexer",
@@ -675,7 +675,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-stdlib"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "libm",
  "thiserror",
@@ -683,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "finlang-types"
-version = "0.1.0"
+version = "1.0.1"
 dependencies = [
  "codespan-reporting",
  "finlang-lexer",

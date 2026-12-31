@@ -17,16 +17,21 @@
 //!
 //! Top-level `let` declarations and the trailing expression of a source file
 //! are lowered into a synthetic `__main__` function.  User-defined `fn` items
-//! and `portfolio` blocks become their own [`IrFunction`]s.
+//! become their own [`IrFunction`]s.  `portfolio` blocks are type-checked but
+//! not priced yet, so they produce no IR.
 
 use std::collections::HashMap;
 
+use finlang_lexer::Span;
 use finlang_parser::ast::{BinOpKind, Expr, Item, LiteralKind, Stmt, TypeAnnotation, UnaryOpKind};
 use finlang_types::ty::{annotation_to_fin_type, FinType};
 use finlang_types::TypeCheckResult;
 
 use crate::error::LowerError;
 use crate::ir::{BasicBlock, BlockId, Inst, IrFunction, IrProgram, IrType, ValueId};
+
+/// Basis points in a rate of 1.0.
+const BASIS_POINTS_PER_UNIT: f64 = 10_000.0;
 
 // ── Public entry point ────────────────────────────────────────────────────────
 
@@ -61,18 +66,19 @@ pub fn lower(items: &[Item], types: &TypeCheckResult) -> Result<IrProgram, Lower
     };
     let mut lowerer = Lowerer { types };
 
-    // Separate top-level lets / expr-items (→ __main__) from fn / portfolio defs.
+    // Separate top-level lets / expr-items (→ __main__) from fn defs.
     let mut main_items: Vec<&Item> = Vec::new();
     let mut other_items: Vec<&Item> = Vec::new();
 
     for item in items {
         match item {
-            Item::FnDef { .. } | Item::PortfolioDef { .. } => other_items.push(item),
+            Item::FnDef { .. } => other_items.push(item),
+            Item::PortfolioDef { .. } => {}
             Item::LetDecl { .. } | Item::ExprItem(_, _) => main_items.push(item),
         }
     }
 
-    // Lower user-defined functions and portfolio blocks first so that
+    // Lower user-defined functions first so that
     // __main__ can (in principle) call them.
     for item in &other_items {
         match item {
@@ -84,10 +90,6 @@ pub fn lower(items: &[Item], types: &TypeCheckResult) -> Result<IrProgram, Lower
                 ..
             } => {
                 let fn_ir = lowerer.lower_fn_def(name, params, return_ty, body)?;
-                prog.functions.push(fn_ir);
-            }
-            Item::PortfolioDef { name, legs, .. } => {
-                let fn_ir = lowerer.lower_portfolio(name, legs)?;
                 prog.functions.push(fn_ir);
             }
             _ => unreachable!(),
@@ -167,13 +169,16 @@ impl<'tcx> Lowerer<'tcx> {
 
         for item in items {
             match item {
-                Item::LetDecl { name, value, .. } => {
-                    let vid = self.lower_expr(value, &mut builder)?;
+                Item::LetDecl {
+                    name, value, span, ..
+                } => {
+                    let want = Some(self.ir_type_of(*span, None));
+                    let vid = self.lower_expr(value, want, &mut builder)?;
                     builder.bind(name.clone(), vid);
                     last_value = Some(vid);
                 }
                 Item::ExprItem(expr, _) => {
-                    let vid = self.lower_expr(expr, &mut builder)?;
+                    let vid = self.lower_expr(expr, None, &mut builder)?;
                     last_value = Some(vid);
                 }
                 _ => unreachable!(),
@@ -203,39 +208,68 @@ impl<'tcx> Lowerer<'tcx> {
 
         let mut builder = FunctionBuilder::new(name.to_owned(), ir_params, ret_ir);
 
-        let val = self.lower_expr(body, &mut builder)?;
+        let val = self.lower_expr(body, Some(ret_ir), &mut builder)?;
         builder.emit(Inst::Return { value: Some(val) });
 
         Ok(builder.finish())
     }
 
-    // ── portfolio ─────────────────────────────────────────────────────────────
-
-    fn lower_portfolio(
-        &mut self,
-        name: &str,
-        _legs: &[finlang_parser::ast::PortfolioLeg],
-    ) -> Result<IrFunction, LowerError> {
-        // TODO: resolve instrument identifiers for real leg pricing.
-        // For now emit a stub that returns 0.0 (price).
-        let fn_name = format!("__portfolio_{name}__");
-        let mut builder = FunctionBuilder::new(fn_name, vec![], IrType::F64);
-        let zero = builder.alloc(IrType::F64);
-        builder.emit(Inst::ConstF64 {
-            dst: zero,
-            value: 0.0,
-        });
-        builder.emit(Inst::Return { value: Some(zero) });
-        Ok(builder.finish())
-    }
-
     // ── Expression lowering ───────────────────────────────────────────────────
 
-    fn lower_expr(&mut self, expr: &Expr, b: &mut FunctionBuilder) -> Result<ValueId, LowerError> {
+    /// IR type of the node at `span`, using `want` when the checker left it as
+    /// an undimensioned `Numeric`.
+    fn ir_type_of(&self, span: Span, want: Option<IrType>) -> IrType {
+        match self.types.expr_types.get(&span) {
+            None | Some(FinType::Numeric) => want.unwrap_or(IrType::F64),
+            Some(ft) => fintype_to_ir(ft).or(want.ok_or(())).unwrap_or(IrType::F64),
+        }
+    }
+
+    /// Return `true` if the checker gave the node at `span` the type `ty`.
+    fn has_type(&self, span: Span, ty: &FinType) -> bool {
+        self.types.expr_types.get(&span) == Some(ty)
+    }
+
+    /// Lower `expr`.  `want` is the machine type the context needs; it decides
+    /// whether undimensioned literals such as `100` become floats or integers.
+    ///
+    /// If `expr` executes a `return`, the current block is left terminated and
+    /// the returned `ValueId` is a placeholder that is never used.
+    fn lower_expr(
+        &mut self,
+        expr: &Expr,
+        want: Option<IrType>,
+        b: &mut FunctionBuilder,
+    ) -> Result<ValueId, LowerError> {
+        if b.is_terminated() {
+            return Ok(b.alloc(want.unwrap_or(IrType::F64)));
+        }
         match expr {
             // ── Literals ──────────────────────────────────────────────────────
-            Expr::Literal(kind, _span) => {
+            Expr::Literal(kind, span) => {
+                let literal_ty = self.ir_type_of(*span, want);
                 match kind {
+                    LiteralKind::Float(f) if literal_ty == IrType::I64 => {
+                        if f.fract() != 0.0 {
+                            return Err(LowerError::UnsupportedConstruct(
+                                "fractional number where an `int` is expected",
+                            ));
+                        }
+                        let dst = b.alloc(IrType::I64);
+                        b.emit(Inst::ConstI64 {
+                            dst,
+                            value: *f as i64,
+                        });
+                        Ok(dst)
+                    }
+                    LiteralKind::Int(i) if literal_ty == IrType::F64 => {
+                        let dst = b.alloc(IrType::F64);
+                        b.emit(Inst::ConstF64 {
+                            dst,
+                            value: *i as f64,
+                        });
+                        Ok(dst)
+                    }
                     LiteralKind::Float(f) => {
                         let dst = b.alloc(IrType::F64);
                         b.emit(Inst::ConstF64 { dst, value: *f });
@@ -276,17 +310,25 @@ impl<'tcx> Lowerer<'tcx> {
 
             // ── Binary op ─────────────────────────────────────────────────────
             Expr::BinOp { op, lhs, rhs, span } => {
-                let lhs_v = self.lower_expr(lhs, b)?;
-                let rhs_v = self.lower_expr(rhs, b)?;
+                let result_ty = self.ir_type_of(*span, want);
 
-                // Use the type checker's result type for the dst.
-                let result_fin = self
-                    .types
-                    .expr_types
-                    .get(span)
-                    .cloned()
-                    .unwrap_or(FinType::Numeric);
-                let result_ty = fintype_to_ir(&result_fin).unwrap_or(IrType::F64);
+                // A bare literal operand takes the type of the other operand;
+                // two bare literals take the type the context wants.
+                let lhs_bare = self.has_type(lhs.span(), &FinType::Numeric);
+                let rhs_bare = self.has_type(rhs.span(), &FinType::Numeric);
+                let (lhs_want, rhs_want) = match (lhs_bare, rhs_bare) {
+                    (true, false) => (Some(self.ir_type_of(rhs.span(), None)), None),
+                    (false, true) => (None, Some(self.ir_type_of(lhs.span(), None))),
+                    (true, true) if result_ty != IrType::Bool => (Some(result_ty), Some(result_ty)),
+                    _ => (None, None),
+                };
+                let mut lhs_v = self.lower_expr(lhs, lhs_want, b)?;
+                let mut rhs_v = self.lower_expr(rhs, rhs_want, b)?;
+                match (b.value_type(lhs_v), b.value_type(rhs_v)) {
+                    (IrType::I64, IrType::F64) => lhs_v = b.int_to_float(lhs_v),
+                    (IrType::F64, IrType::I64) => rhs_v = b.int_to_float(rhs_v),
+                    _ => {}
+                }
 
                 // Comparison / logical operators produce bool regardless.
                 let dst_ty = match op {
@@ -317,17 +359,12 @@ impl<'tcx> Lowerer<'tcx> {
                 expr: inner,
                 span,
             } => {
-                let operand = self.lower_expr(inner, b)?;
+                let result_ty = self.ir_type_of(*span, want);
+                let operand = self.lower_expr(inner, Some(result_ty), b)?;
 
-                let result_fin = self
-                    .types
-                    .expr_types
-                    .get(span)
-                    .cloned()
-                    .unwrap_or(FinType::Numeric);
                 let dst_ty = match op {
                     UnaryOpKind::Not => IrType::Bool,
-                    UnaryOpKind::Neg => fintype_to_ir(&result_fin).unwrap_or(IrType::F64),
+                    UnaryOpKind::Neg => result_ty,
                 };
 
                 let dst = b.alloc(dst_ty);
@@ -343,7 +380,7 @@ impl<'tcx> Lowerer<'tcx> {
             Expr::Call { name, args, span } => {
                 let mut arg_vals = Vec::with_capacity(args.len());
                 for arg in args {
-                    let v = self.lower_expr(arg, b)?;
+                    let v = self.lower_expr(arg, None, b)?;
                     arg_vals.push(v);
                 }
 
@@ -374,8 +411,38 @@ impl<'tcx> Lowerer<'tcx> {
                 ty,
                 span,
             } => {
-                let src_v = self.lower_expr(inner, b)?;
+                // `5 as int as price` keeps the literal an int; `5 as price`
+                // makes it a float directly.
+                let want = fintype_to_ir(&annotation_to_fin_type(ty)).ok();
+                let mut src_v = self.lower_expr(inner, want, b)?;
                 let src_ty = b.value_type(src_v);
+
+                // Basis points and rates share a machine type but differ in
+                // scale: 1 bp = 0.0001.  Every other cast only relabels.
+                let scale = match annotation_to_fin_type(ty) {
+                    FinType::Rate if self.has_type(inner.span(), &FinType::BasisPoints) => {
+                        Some(BinOpKind::Div)
+                    }
+                    FinType::BasisPoints if self.has_type(inner.span(), &FinType::Rate) => {
+                        Some(BinOpKind::Mul)
+                    }
+                    _ => None,
+                };
+                if let Some(op) = scale {
+                    let factor = b.alloc(IrType::F64);
+                    b.emit(Inst::ConstF64 {
+                        dst: factor,
+                        value: BASIS_POINTS_PER_UNIT,
+                    });
+                    let dst = b.alloc(IrType::F64);
+                    b.emit(Inst::BinOp {
+                        dst,
+                        op,
+                        lhs: src_v,
+                        rhs: factor,
+                    });
+                    src_v = dst;
+                }
 
                 let target_fin = annotation_to_fin_type(ty);
                 let target_ty = fintype_to_ir(&target_fin)?;
@@ -419,16 +486,12 @@ impl<'tcx> Lowerer<'tcx> {
                         "if without else as expression",
                     ))?;
 
-                // Determine result type.
-                let result_fin = self
-                    .types
-                    .expr_types
-                    .get(span)
-                    .cloned()
-                    .unwrap_or(FinType::Numeric);
-                let result_ty = fintype_to_ir(&result_fin).unwrap_or(IrType::F64);
+                let result_ty = self.ir_type_of(*span, want);
 
-                let cond_v = self.lower_expr(cond, b)?;
+                let cond_v = self.lower_expr(cond, None, b)?;
+                if b.is_terminated() {
+                    return Ok(cond_v);
+                }
 
                 // Allocate three new blocks.
                 let then_bb = b.new_block();
@@ -442,24 +505,29 @@ impl<'tcx> Lowerer<'tcx> {
                     else_block: else_bb,
                 });
 
-                // --- then arm ---
-                b.switch_to(then_bb);
-                let then_val = self.lower_expr(then_branch, b)?;
-                let then_pred = b.current_block();
-                b.emit(Inst::Jump { target: join_bb });
+                // An arm that executes `return` never reaches the join block,
+                // so it contributes neither a jump nor a phi operand.
+                let mut incoming = Vec::with_capacity(2);
+                for (bb, arm) in [(then_bb, then_branch), (else_bb, else_branch)] {
+                    b.switch_to(bb);
+                    let val = self.lower_expr(arm, Some(result_ty), b)?;
+                    if !b.is_terminated() {
+                        incoming.push((val, b.current_block()));
+                        b.emit(Inst::Jump { target: join_bb });
+                    }
+                }
 
-                // --- else arm ---
-                b.switch_to(else_bb);
-                let else_val = self.lower_expr(else_branch, b)?;
-                let else_pred = b.current_block();
-                b.emit(Inst::Jump { target: join_bb });
+                if incoming.is_empty() {
+                    b.remove_block(join_bb);
+                    return Ok(b.alloc(result_ty));
+                }
 
                 // --- join block with phi ---
                 b.switch_to(join_bb);
                 let phi_dst = b.alloc(result_ty);
                 b.emit(Inst::Phi {
                     dst: phi_dst,
-                    incoming: vec![(then_val, then_pred), (else_val, else_pred)],
+                    incoming,
                 });
                 Ok(phi_dst)
             }
@@ -469,9 +537,12 @@ impl<'tcx> Lowerer<'tcx> {
                 b.push_scope();
                 for stmt in stmts {
                     self.lower_stmt(stmt, b)?;
+                    if b.is_terminated() {
+                        break; // Nothing after a `return` can run.
+                    }
                 }
                 let result = if let Some(tail_expr) = tail {
-                    self.lower_expr(tail_expr, b)?
+                    self.lower_expr(tail_expr, want, b)?
                 } else {
                     // Empty block: emit 0.0.
                     let dst = b.alloc(IrType::F64);
@@ -492,17 +563,52 @@ impl<'tcx> Lowerer<'tcx> {
 
     fn lower_stmt(&mut self, stmt: &Stmt, b: &mut FunctionBuilder) -> Result<(), LowerError> {
         match stmt {
-            Stmt::Let { name, value, .. } => {
-                let vid = self.lower_expr(value, b)?;
+            Stmt::Let {
+                name, value, span, ..
+            } => {
+                let want = Some(self.ir_type_of(*span, None));
+                let vid = self.lower_expr(value, want, b)?;
                 b.bind(name.clone(), vid);
             }
+            // As a statement, `if` needs no `else`: its value is discarded.
+            Stmt::Expr(expr, _)
+                if matches!(
+                    &**expr,
+                    Expr::If {
+                        else_branch: None,
+                        ..
+                    }
+                ) =>
+            {
+                let Expr::If {
+                    cond, then_branch, ..
+                } = &**expr
+                else {
+                    return Ok(());
+                };
+                let cond_v = self.lower_expr(cond, None, b)?;
+                if b.is_terminated() {
+                    return Ok(());
+                }
+                let then_bb = b.new_block();
+                let join_bb = b.new_block();
+                b.emit(Inst::Branch {
+                    cond: cond_v,
+                    then_block: then_bb,
+                    else_block: join_bb,
+                });
+                b.switch_to(then_bb);
+                self.lower_expr(then_branch, None, b)?;
+                b.emit(Inst::Jump { target: join_bb });
+                b.switch_to(join_bb);
+            }
             Stmt::Expr(expr, _) => {
-                self.lower_expr(expr, b)?;
+                self.lower_expr(expr, None, b)?;
             }
             Stmt::Return(maybe_expr, _) => {
                 let val = maybe_expr
                     .as_ref()
-                    .map(|e| self.lower_expr(e, b))
+                    .map(|e| self.lower_expr(e, Some(b.func.return_ty), b))
                     .transpose()?;
                 b.emit(Inst::Return { value: val });
             }
@@ -622,8 +728,36 @@ impl FunctionBuilder {
         self.func.blocks[self.current_block_idx].id
     }
 
+    /// Return `true` once the current block has a terminator.
+    fn is_terminated(&self) -> bool {
+        self.func.blocks[self.current_block_idx]
+            .insts
+            .last()
+            .is_some_and(Inst::is_terminator)
+    }
+
+    /// Drop an unreferenced block, keeping the current block selected.
+    fn remove_block(&mut self, bid: BlockId) {
+        let current = self.current_block();
+        self.func.blocks.retain(|b| b.id != bid);
+        self.switch_to(current);
+    }
+
+    /// Convert an integer value to a float.
+    fn int_to_float(&mut self, src: ValueId) -> ValueId {
+        let dst = self.alloc(IrType::F64);
+        self.emit(Inst::CastIntToFloat { dst, src });
+        dst
+    }
+
     /// Append an instruction to the current block.
+    ///
+    /// Does nothing if the block already ended in a terminator, because the
+    /// instruction could never run.
     fn emit(&mut self, inst: Inst) {
+        if self.is_terminated() {
+            return;
+        }
         self.func.blocks[self.current_block_idx].insts.push(inst);
     }
 

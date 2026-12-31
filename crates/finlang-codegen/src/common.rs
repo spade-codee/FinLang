@@ -135,6 +135,11 @@ pub fn stdlib_symbols() -> Vec<(&'static str, *const u8)> {
             "finlang_forward_price",
             s::finlang_forward_price as *const u8,
         ),
+        ("finlang_rt_enter", s::finlang_rt_enter as *const u8),
+        ("finlang_rt_leave", s::finlang_rt_leave as *const u8),
+        ("finlang_rt_int_div", s::finlang_rt_int_div as *const u8),
+        ("finlang_rt_int_rem", s::finlang_rt_int_rem as *const u8),
+        ("finlang_rt_to_int", s::finlang_rt_to_int as *const u8),
     ]
 }
 
@@ -174,6 +179,9 @@ pub fn stdlib_signature(name: &str) -> Option<(&'static [IrType], IrType)> {
         "finlang_pv01" => Some((&[F64, F64, F64, I64], F64)),
         "finlang_discount_factor" => Some((&[F64, F64], F64)),
         "finlang_forward_price" => Some((&[F64, F64, F64], F64)),
+        "finlang_rt_enter" | "finlang_rt_leave" => Some((&[], I64)),
+        "finlang_rt_int_div" | "finlang_rt_int_rem" => Some((&[I64, I64], I64)),
+        "finlang_rt_to_int" => Some((&[F64], I64)),
         _ => None,
     }
 }

@@ -4,9 +4,10 @@
 //! The pipeline is intentionally a free function that returns rich error
 //! structures so each subcommand can decide its own presentation policy.
 
-use finlang_codegen::CodegenError;
+use finlang_codegen::{CodegenError, Fault, JitProgram, ScalarValue};
 use finlang_ir::validate::ValidationError;
 use finlang_ir::{const_fold, dce, lower, validate_ssa, IrProgram, LowerError};
+use finlang_parser::ast::Item;
 use finlang_parser::{parse_str, ParseError};
 use finlang_types::{check, TypeError};
 
@@ -14,6 +15,8 @@ use finlang_types::{check, TypeError};
 pub struct PipelineOutput {
     /// The fully-optimised, SSA-validated IR program.
     pub program: IrProgram,
+    /// Things the user should know about a program that still compiled.
+    pub warnings: Vec<String>,
 }
 
 /// Every failure mode the pipeline can produce, in source-order layers.
@@ -29,6 +32,10 @@ pub enum PipelineError {
     Validate(ValidationError),
     /// Cranelift code generation failed (only surfaced by callers that JIT/AOT).
     Codegen(CodegenError),
+    /// The compiled program failed while running.
+    Runtime(Fault),
+    /// The program ran but its result is NaN or infinite.
+    NonFinite(f64),
 }
 
 impl std::fmt::Display for PipelineError {
@@ -39,6 +46,13 @@ impl std::fmt::Display for PipelineError {
             PipelineError::Lower(e) => write!(f, "lowering failed: {e}"),
             PipelineError::Validate(e) => write!(f, "ssa invariant violated: {e}"),
             PipelineError::Codegen(e) => write!(f, "code generation failed: {e}"),
+            PipelineError::Runtime(e) => write!(f, "{e}"),
+            PipelineError::NonFinite(v) if v.is_nan() => {
+                write!(f, "the result is not a number")
+            }
+            PipelineError::NonFinite(_) => {
+                write!(f, "the result is infinite; was something divided by zero?")
+            }
         }
     }
 }
@@ -65,5 +79,28 @@ pub fn compile_to_ir(source: &str) -> Result<PipelineOutput, PipelineError> {
     const_fold(&mut program);
     dce(&mut program);
     validate_ssa(&program).map_err(PipelineError::Validate)?;
-    Ok(PipelineOutput { program })
+    let warnings = parsed
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::PortfolioDef { name, .. } => Some(format!(
+                "portfolio `{name}` was type-checked but not priced: portfolio pricing is not implemented yet"
+            )),
+            _ => None,
+        })
+        .collect();
+    Ok(PipelineOutput { program, warnings })
+}
+
+/// Execute a compiled program, rejecting results that are not usable numbers.
+///
+/// # Errors
+///
+/// Returns [`PipelineError::Runtime`] if the program faulted, or
+/// [`PipelineError::NonFinite`] if it produced NaN or an infinity.
+pub fn execute(program: &JitProgram) -> Result<ScalarValue, PipelineError> {
+    match program.run_checked().map_err(PipelineError::Runtime)? {
+        ScalarValue::F64(v) if !v.is_finite() => Err(PipelineError::NonFinite(v)),
+        value => Ok(value),
+    }
 }

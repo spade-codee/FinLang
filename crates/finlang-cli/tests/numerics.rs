@@ -72,7 +72,7 @@ fn var_calculation_jit_matches_native() {
     //   delta    = bs_delta(100, 100, 0.20, 0.03, 0.25, Call)
     let jit = jit_run_f64(&build(VAR_CALCULATION));
     let delta = bs_delta(100.0, 100.0, 0.20, 0.03, 0.25, OptionType::Call);
-    let move_size = 0.20 * 1.645;
+    let move_size = 0.20_f64 * (1.0_f64 / 252.0).sqrt() * 1.645;
     let native = (1000.0 * delta) * move_size;
     let drift = (jit - native).abs();
     assert!(drift < 1e-6, "JIT={jit} vs native={native}, drift={drift}");

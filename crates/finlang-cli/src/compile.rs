@@ -7,7 +7,7 @@ use colored::Colorize;
 use finlang_codegen::AotEngine;
 use target_lexicon::Triple;
 
-use crate::diag::report;
+use crate::diag::{report, warn};
 use crate::pipeline::{compile_to_ir, PipelineError};
 
 /// Read `input`, run the pipeline, and write an object file to `output`.
@@ -30,6 +30,7 @@ pub fn compile_file(input: &Path, output: Option<&Path>, quiet: bool) -> Result<
             return Ok(1);
         }
     };
+    warn(&out.warnings, quiet);
 
     let stem = input
         .file_stem()
