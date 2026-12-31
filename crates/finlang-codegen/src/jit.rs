@@ -19,6 +19,7 @@ mod inner {
     use cranelift_module::{Linkage, Module};
 
     use finlang_ir::{IrProgram, IrType};
+    use finlang_stdlib::runtime::{self, Fault};
 
     use crate::common::{make_isa, stdlib_symbols, CodegenError};
     use crate::translate::{ir_sig_to_clif, translate_function};
@@ -138,7 +139,38 @@ mod inner {
     }
 
     impl JitProgram {
+        /// Execute `__main__`, reporting anything that went wrong.
+        ///
+        /// # Errors
+        ///
+        /// Returns the [`Fault`] raised while the program ran.
+        pub fn run_checked(&self) -> Result<ScalarValue, Fault> {
+            runtime::begin_run();
+            let value = self.call_main();
+            match runtime::end_run() {
+                Some(fault) => Err(fault),
+                None => Ok(value),
+            }
+        }
+
         /// Execute `__main__` and return its scalar result.
+        ///
+        /// Invalid pricing inputs yield `NaN`.  Prefer [`JitProgram::run_checked`]
+        /// for programs that have not been run before.
+        ///
+        /// # Panics
+        ///
+        /// Panics on any other [`Fault`], such as runaway recursion.
+        pub fn run(&self) -> ScalarValue {
+            runtime::begin_run();
+            let value = self.call_main();
+            match runtime::end_run() {
+                None | Some(Fault::InvalidInput(_)) => value,
+                Some(fault) => panic!("finlang runtime error: {fault}"),
+            }
+        }
+
+        /// Call the compiled code.
         ///
         /// The return type drives which function-pointer signature is used for
         /// the call:
@@ -146,7 +178,7 @@ mod inner {
         /// * [`IrType::F64`]  → `extern "C" fn() -> f64`
         /// * [`IrType::I64`]  → `extern "C" fn() -> i64`
         /// * [`IrType::Bool`] → `extern "C" fn() -> i8` (0 = false, 1 = true)
-        pub fn run(&self) -> ScalarValue {
+        fn call_main(&self) -> ScalarValue {
             match self.main_ty {
                 IrType::F64 => {
                     // SAFETY: `main_ptr` was produced by

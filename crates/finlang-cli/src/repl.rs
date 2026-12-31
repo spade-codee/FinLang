@@ -30,8 +30,8 @@ use finlang_types::check;
 use rustyline::error::ReadlineError;
 use rustyline::DefaultEditor;
 
-use crate::diag::report;
-use crate::pipeline::{compile_to_ir, PipelineError};
+use crate::diag::{report, warn};
+use crate::pipeline::{compile_to_ir, execute, PipelineError};
 
 /// Enter the interactive REPL.  Returns when the user issues `:quit` or sends
 /// EOF.  `Ctrl-C` cancels the current line but does not exit.
@@ -249,8 +249,11 @@ fn cmd_bench(arg: &str, quiet: bool) {
         }
     };
 
-    // Warm-up.
-    let _ = compiled.run();
+    // Warm-up, and proof that the timed loop below cannot fault.
+    if let Err(e) = execute(&compiled) {
+        report("<repl>", arg, &e, quiet);
+        return;
+    }
 
     let target = std::time::Duration::from_secs(1);
     let mut iters: u64 = 0;
@@ -289,7 +292,10 @@ fn cmd_load(arg: &str, quiet: bool) {
 /// Evaluate a free-form input as a complete top-level program.
 fn evaluate(input: &str, quiet: bool) {
     let program = match compile_to_ir(input) {
-        Ok(o) => o.program,
+        Ok(o) => {
+            warn(&o.warnings, quiet);
+            o.program
+        }
         Err(e) => {
             report("<repl>", input, &e, quiet);
             return;
@@ -302,8 +308,10 @@ fn evaluate(input: &str, quiet: bool) {
             return;
         }
     };
-    let value = compiled.run();
-    print_repl_value(value);
+    match execute(&compiled) {
+        Ok(value) => print_repl_value(value),
+        Err(e) => report("<repl>", input, &e, quiet),
+    }
 }
 
 /// Build a [`JitEngine`] and compile the supplied program.

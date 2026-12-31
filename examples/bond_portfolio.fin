@@ -5,11 +5,11 @@
 //   - basis_points / 10000 → rate (yield shift conversion)
 //   - the built-in bond_price / pv01 stdlib
 //
-// Reference values (semi-annual, 30/360 day count):
+// Reference values (annual coupons, annual compounding):
 //
-//   bond_a_pv   = 1041.575
-//   bond_b_pv   = 9587.123
-//   portfolio   = 10628.698
+//   bond_a_pv   = 1081.109
+//   bond_b_pv   = 9289.380
+//   portfolio   = 10370.489
 
 let face_a:    notional = 1000.0 as notional
 let coupon_a:  rate     = 0.05

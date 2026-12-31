@@ -1,12 +1,13 @@
 // var_calculation.fin
 //
-// Simple delta-normal VaR for a long-call book. The point of this example
-// is the `portfolio` block — FinLang's only construct that aggregates legs
-// and exposes the result as a single `price` value.
+// Simple one-day delta-normal VaR for a long-call book.
+//
+// The `portfolio` block at the end is type-checked only; FinLang does not
+// price portfolio legs yet, so it has no effect on the result.
 //
 // Reference value (z = 1.645, 1-day, 20% vol):
 //
-//   var_95 = 17.3262
+//   var_95 = 11.3934
 
 let spot:    price = 100.0
 let strike:  price = 100.0
@@ -16,11 +17,13 @@ let t:       years = 0.25
 let z_95:    rate  = 1.645
 
 let delta:   rate  = bs_delta(spot, strike, vol, r, t, Call)
-let one_day: years = 1.0 / 252.0
+
+// Square root of one trading day in years: sqrt(1 / 252).
+let sqrt_one_day: rate = 0.06299407883487121
 
 // Delta-normal VaR: notional × |Δ| × σ × √Δt × z
 let position: notional = 1000.0 as notional
-let move_size: rate    = vol * z_95
+let move_size: rate    = vol * sqrt_one_day * z_95
 let var_95:    price   = (position * delta) * move_size
 
 portfolio HedgedBook {

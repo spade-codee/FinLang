@@ -6,6 +6,7 @@
 //! line and column information derived from the source byte offsets.
 
 use colored::Colorize;
+use finlang_codegen::CodegenError;
 use finlang_lexer::Span;
 use finlang_parser::ParseError;
 use finlang_types::render_error;
@@ -43,8 +44,26 @@ pub fn report(file_name: &str, source: &str, err: &PipelineError, quiet: bool) {
         PipelineError::Validate(e) => {
             eprintln!("{} {}", "internal error:".red().bold(), e);
         }
+        PipelineError::Codegen(CodegenError::MainNotFound) => {
+            eprintln!(
+                "{} nothing to evaluate: the program has no top-level `let` or expression",
+                "error:".red().bold()
+            );
+        }
+        PipelineError::Runtime(_) | PipelineError::NonFinite(_) => {
+            eprintln!("{} {err}", "runtime error:".red().bold());
+        }
         PipelineError::Codegen(e) => {
             eprintln!("{} {}", "internal error:".red().bold(), e);
+        }
+    }
+}
+
+/// Print compiler warnings to stderr unless `quiet` is set.
+pub fn warn(warnings: &[String], quiet: bool) {
+    if !quiet {
+        for w in warnings {
+            eprintln!("{} {w}", "warning:".yellow().bold());
         }
     }
 }

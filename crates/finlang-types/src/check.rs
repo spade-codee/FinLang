@@ -105,6 +105,8 @@ struct TypeChecker {
     errors: Vec<TypeError>,
     expr_types: HashMap<Span, FinType>,
     symbols: SymbolTable,
+    /// Declared return type of the function being checked, if any.
+    return_ty: Option<FinType>,
 }
 
 impl TypeChecker {
@@ -113,6 +115,7 @@ impl TypeChecker {
             errors: Vec::new(),
             expr_types: HashMap::new(),
             symbols: SymbolTable::new(),
+            return_ty: None,
         }
     }
 
@@ -145,6 +148,18 @@ impl TypeChecker {
         }
     }
 
+    /// Report a `let` whose annotation disagrees with its value.
+    fn check_let_annotation(&mut self, name: &str, ann: &FinType, found: &FinType, span: Span) {
+        if !is_assignable(found, ann) {
+            self.errors.push(TypeError::LetMismatch {
+                name: name.to_owned(),
+                expected: ann.clone(),
+                found: found.clone(),
+                span,
+            });
+        }
+    }
+
     // ── Item checking ─────────────────────────────────────────────────────────
 
     fn check_item(&mut self, item: &Item) {
@@ -157,6 +172,9 @@ impl TypeChecker {
             } => {
                 let expected = ty.as_ref().map(annotation_to_fin_type);
                 let val_ty = self.check_expr(value, expected.as_ref());
+                if let Some(ann) = &expected {
+                    self.check_let_annotation(name, ann, &val_ty, value.span());
+                }
                 let bound_ty = expected.unwrap_or_else(|| val_ty.clone());
                 // Warn on unresolved Numeric at the top level.
                 if bound_ty == FinType::Numeric {
@@ -189,8 +207,17 @@ impl TypeChecker {
                 for (p, pty) in params.iter().zip(param_types.iter()) {
                     self.symbols.insert(p.name.clone(), pty.clone());
                 }
+                let outer_return = self.return_ty.replace(ret_ty.clone());
                 let body_ty = self.check_expr(body, Some(&ret_ty));
+                self.return_ty = outer_return;
                 self.symbols.pop_scope();
+
+                if lacks_value(body) {
+                    self.errors.push(TypeError::MissingReturnValue {
+                        expected: ret_ty.clone(),
+                        span: body.span(),
+                    });
+                }
 
                 self.record(*span, ret_ty.clone());
                 // Check body returns the declared type (ignoring Unknown which
@@ -256,7 +283,8 @@ impl TypeChecker {
                 let expected = ty.as_ref().map(annotation_to_fin_type);
                 let val_ty = self.check_expr(value, expected.as_ref());
                 let bound_ty = if let Some(ann) = expected {
-                    // Annotation overrides inference (Numeric coerces to the declared type).
+                    // Numeric literals take the declared type; anything else must match it.
+                    self.check_let_annotation(name, &ann, &val_ty, value.span());
                     ann
                 } else {
                     val_ty.clone()
@@ -275,12 +303,28 @@ impl TypeChecker {
             }
 
             Stmt::Return(maybe_expr, span) => {
-                if let Some(expr) = maybe_expr {
-                    let ty = self.check_expr(expr, None);
-                    self.record(*span, ty);
-                } else {
-                    self.record(*span, FinType::Unknown);
+                let declared = self.return_ty.clone();
+                let ty = maybe_expr
+                    .as_ref()
+                    .map(|expr| self.check_expr(expr, declared.as_ref()));
+                match (&declared, &ty) {
+                    (None, _) => self
+                        .errors
+                        .push(TypeError::ReturnOutsideFunction { span: *span }),
+                    (Some(expected), None) => self.errors.push(TypeError::MissingReturnValue {
+                        expected: expected.clone(),
+                        span: *span,
+                    }),
+                    (Some(expected), Some(found)) if !is_assignable(found, expected) => {
+                        self.errors.push(TypeError::ReturnMismatch {
+                            expected: expected.clone(),
+                            found: found.clone(),
+                            span: *span,
+                        });
+                    }
+                    _ => {}
                 }
+                self.record(*span, ty.unwrap_or(FinType::Unknown));
             }
 
             Stmt::For {
@@ -466,8 +510,7 @@ impl TypeChecker {
                     .unwrap_or(FinType::Unknown);
 
                 if let Some(else_expr) = else_branch {
-                    let _ = else_expr; // already checked above
-                                       // If both branches are typed and disagree, emit an error.
+                    // If both branches are typed and disagree, emit an error.
                     if then_ty != FinType::Unknown
                         && else_ty != FinType::Unknown
                         && !types_compatible(&then_ty, &else_ty)
@@ -478,6 +521,11 @@ impl TypeChecker {
                             span: *span,
                         });
                         FinType::Unknown
+                    } else if diverges(then_branch) {
+                        // An arm that returns contributes no value.
+                        else_ty
+                    } else if diverges(else_expr) {
+                        then_ty
                     } else {
                         // Prefer the more specific type (resolve Numeric).
                         merge_types(then_ty, else_ty)
@@ -729,6 +777,59 @@ fn types_compatible(a: &FinType, b: &FinType) -> bool {
         return true;
     }
     false
+}
+
+/// Return `true` if a value of type `found` may be bound where `expected` is
+/// declared.  Undimensioned literals take the declared type; every other
+/// change of dimension needs an explicit `as`.
+fn is_assignable(found: &FinType, expected: &FinType) -> bool {
+    match (found, expected) {
+        (FinType::Unknown, _) | (_, FinType::Unknown) => true,
+        (FinType::Numeric, FinType::Date) => true,
+        (FinType::Numeric, to) => is_numeric_dim(to),
+        (FinType::List(a), FinType::List(b)) => is_assignable(a, b),
+        (a, b) => a == b,
+    }
+}
+
+/// Return `true` if evaluating `expr` always executes a `return`.
+fn diverges(expr: &Expr) -> bool {
+    match expr {
+        Expr::Block(stmts, tail, _) => {
+            stmts.iter().any(|s| match s {
+                Stmt::Return(..) => true,
+                Stmt::Expr(e, _) => diverges(e),
+                Stmt::Let { value, .. } => diverges(value),
+                Stmt::For { .. } => false,
+            }) || tail.as_deref().is_some_and(diverges)
+        }
+        Expr::If {
+            cond,
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            diverges(cond)
+                || (diverges(then_branch) && else_branch.as_deref().is_some_and(diverges))
+        }
+        _ => false,
+    }
+}
+
+/// Return `true` if `expr` can finish normally without producing a value.
+fn lacks_value(expr: &Expr) -> bool {
+    if diverges(expr) {
+        return false;
+    }
+    match expr {
+        Expr::Block(_, tail, _) => tail.as_deref().map_or(true, lacks_value),
+        Expr::If {
+            then_branch,
+            else_branch,
+            ..
+        } => lacks_value(then_branch) || else_branch.as_deref().map_or(true, lacks_value),
+        _ => false,
+    }
 }
 
 /// Pick the more specific type: prefer a concrete type over `Numeric`.

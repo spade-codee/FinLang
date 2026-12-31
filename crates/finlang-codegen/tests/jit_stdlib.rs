@@ -86,11 +86,13 @@ fn jit_var_calculation() {
     // where:
     //   delta     = bs_delta(100.0, 100.0, 0.20, 0.03, 0.25, Call)
     //   position  = 1000.0
-    //   move_size = vol * z_95 = 0.20 * 1.645
+    //   move_size = vol * sqrt(1 / 252) * z_95
     let delta = bs_delta(100.0, 100.0, 0.20, 0.03, 0.25, OptionType::Call);
     let position = 1000.0_f64;
-    let move_size = 0.20_f64 * 1.645_f64;
+    let move_size = 0.20_f64 * (1.0_f64 / 252.0).sqrt() * 1.645_f64;
     let expected = (position * delta) * move_size;
+    // Independent check: one-day 95% VaR on this position is about 11.39.
+    assert!((expected - 11.3934).abs() < 1e-4);
 
     let src = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),

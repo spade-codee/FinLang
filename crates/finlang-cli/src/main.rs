@@ -26,7 +26,7 @@ use std::process::ExitCode;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
-use crate::diag::report;
+use crate::diag::{report, warn};
 use crate::pipeline::compile_to_ir;
 
 /// Top-level command-line interface.
@@ -103,7 +103,8 @@ fn check_file(file: &std::path::Path, quiet: bool) -> Result<i32> {
     let source = std::fs::read_to_string(file)?;
     let file_name = file.display().to_string();
     match compile_to_ir(&source) {
-        Ok(_) => {
+        Ok(out) => {
+            warn(&out.warnings, quiet);
             if !quiet {
                 use colored::Colorize;
                 println!("{} {}", "ok:".green().bold(), file.display());

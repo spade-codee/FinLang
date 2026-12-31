@@ -47,6 +47,15 @@ let y: rate  = 0.05
 x + y       // error[E001]: cannot apply `+` to `price` and `rate`
 ```
 
+Annotations are checked too: binding a `price` to a `rate` is an error. When
+a change of dimension is intended, write it out with `as`. Casting between
+`basis_points` and `rate` also converts the scale:
+
+```text
+let r: rate = 5.0 as price           // error[E013]
+let s: rate = 25.0 as basis_points as rate   // 0.0025
+```
+
 The rule table that drives the checker is a flat `static &[DimRule]`
 array of 218 entries: every legal arithmetic combination is one row, every
 illegal combination produces a tailored error message. Lookup is a linear
@@ -119,6 +128,19 @@ FinLang semantics).
   basis-point or per-day conventions.
 - All numerics are routed through `libm` (`exp`, `log`, `sqrt`, `erf`,
   `pow`) so results are bit-reproducible across host platforms.
+
+## Runtime errors
+
+`finlang run` and the REPL report these instead of printing a number, and
+`finlang run` exits with status 1:
+
+- pricing inputs with no valid result, such as a negative spot
+- a `NaN` or infinite final result
+- integer division by zero, or a float that does not fit in an `int`
+- recursion that goes too deep
+
+`portfolio` blocks are type-checked but **not priced yet**; the CLI prints a
+warning when a program contains one.
 
 ## Tooling
 
@@ -220,7 +242,7 @@ numerical output matches the safe-Rust reference to within `1e-9`.
 | ------------------------------ | --------------------------------------------- |
 | `examples/option_pricing.fin`  | Black-Scholes call + first-order Greeks.      |
 | `examples/bond_portfolio.fin`  | Multi-bond PV with explicit dimensional math. |
-| `examples/var_calculation.fin` | Delta-normal VaR + a `portfolio` block.       |
+| `examples/var_calculation.fin` | One-day delta-normal VaR.                     |
 
 ## Project layout
 

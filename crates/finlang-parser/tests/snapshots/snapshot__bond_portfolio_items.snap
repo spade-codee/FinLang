@@ -14,19 +14,19 @@ expression: result.items
                     1000.0,
                 ),
                 Span {
-                    start: 409,
-                    end: 415,
+                    start: 414,
+                    end: 420,
                 },
             ),
             ty: Notional,
             span: Span {
-                start: 409,
-                end: 427,
+                start: 414,
+                end: 432,
             },
         },
         span: Span {
-            start: 383,
-            end: 427,
+            start: 388,
+            end: 432,
         },
     },
     LetDecl {
@@ -39,13 +39,13 @@ expression: result.items
                 0.05,
             ),
             Span {
-                start: 454,
-                end: 458,
+                start: 459,
+                end: 463,
             },
         ),
         span: Span {
-            start: 428,
-            end: 458,
+            start: 433,
+            end: 463,
         },
     },
     LetDecl {
@@ -58,13 +58,13 @@ expression: result.items
                 0.04,
             ),
             Span {
-                start: 485,
-                end: 489,
+                start: 490,
+                end: 494,
             },
         ),
         span: Span {
-            start: 459,
-            end: 489,
+            start: 464,
+            end: 494,
         },
     },
     LetDecl {
@@ -78,22 +78,22 @@ expression: result.items
                 Ident(
                     "face_a",
                     Span {
-                        start: 527,
-                        end: 533,
+                        start: 532,
+                        end: 538,
                     },
                 ),
                 Ident(
                     "coupon_a",
                     Span {
-                        start: 535,
-                        end: 543,
+                        start: 540,
+                        end: 548,
                     },
                 ),
                 Ident(
                     "ytm_a",
                     Span {
-                        start: 545,
-                        end: 550,
+                        start: 550,
+                        end: 555,
                     },
                 ),
                 Literal(
@@ -101,19 +101,19 @@ expression: result.items
                         10,
                     ),
                     Span {
-                        start: 552,
-                        end: 554,
+                        start: 557,
+                        end: 559,
                     },
                 ),
             ],
             span: Span {
-                start: 516,
-                end: 555,
+                start: 521,
+                end: 560,
             },
         },
         span: Span {
-            start: 490,
-            end: 555,
+            start: 495,
+            end: 560,
         },
     },
     LetDecl {
@@ -127,19 +127,19 @@ expression: result.items
                     10000.0,
                 ),
                 Span {
-                    start: 583,
-                    end: 590,
+                    start: 588,
+                    end: 595,
                 },
             ),
             ty: Notional,
             span: Span {
-                start: 583,
-                end: 602,
+                start: 588,
+                end: 607,
             },
         },
         span: Span {
-            start: 557,
-            end: 602,
+            start: 562,
+            end: 607,
         },
     },
     LetDecl {
@@ -152,13 +152,13 @@ expression: result.items
                 0.03,
             ),
             Span {
-                start: 629,
-                end: 633,
+                start: 634,
+                end: 638,
             },
         ),
         span: Span {
-            start: 603,
-            end: 633,
+            start: 608,
+            end: 638,
         },
     },
     LetDecl {
@@ -171,13 +171,13 @@ expression: result.items
                 0.035,
             ),
             Span {
-                start: 660,
-                end: 665,
+                start: 665,
+                end: 670,
             },
         ),
         span: Span {
-            start: 634,
-            end: 665,
+            start: 639,
+            end: 670,
         },
     },
     LetDecl {
@@ -191,22 +191,22 @@ expression: result.items
                 Ident(
                     "face_b",
                     Span {
-                        start: 703,
-                        end: 709,
+                        start: 708,
+                        end: 714,
                     },
                 ),
                 Ident(
                     "coupon_b",
                     Span {
-                        start: 711,
-                        end: 719,
+                        start: 716,
+                        end: 724,
                     },
                 ),
                 Ident(
                     "ytm_b",
                     Span {
-                        start: 721,
-                        end: 726,
+                        start: 726,
+                        end: 731,
                     },
                 ),
                 Literal(
@@ -214,19 +214,19 @@ expression: result.items
                         20,
                     ),
                     Span {
-                        start: 728,
-                        end: 730,
+                        start: 733,
+                        end: 735,
                     },
                 ),
             ],
             span: Span {
-                start: 692,
-                end: 731,
+                start: 697,
+                end: 736,
             },
         },
         span: Span {
-            start: 666,
-            end: 731,
+            start: 671,
+            end: 736,
         },
     },
     LetDecl {
@@ -239,25 +239,25 @@ expression: result.items
             lhs: Ident(
                 "bond_a_pv",
                 Span {
-                    start: 756,
-                    end: 765,
+                    start: 761,
+                    end: 770,
                 },
             ),
             rhs: Ident(
                 "bond_b_pv",
                 Span {
-                    start: 768,
-                    end: 777,
+                    start: 773,
+                    end: 782,
                 },
             ),
             span: Span {
-                start: 756,
-                end: 777,
+                start: 761,
+                end: 782,
             },
         },
         span: Span {
-            start: 733,
-            end: 777,
+            start: 738,
+            end: 782,
         },
     },
     LetDecl {
@@ -273,14 +273,14 @@ expression: result.items
                         1.0,
                     ),
                     Span {
-                        start: 837,
-                        end: 840,
+                        start: 842,
+                        end: 845,
                     },
                 ),
                 ty: BasisPoints,
                 span: Span {
-                    start: 837,
-                    end: 856,
+                    start: 842,
+                    end: 861,
                 },
             },
             rhs: Literal(
@@ -288,18 +288,18 @@ expression: result.items
                     10000.0,
                 ),
                 Span {
-                    start: 859,
-                    end: 866,
+                    start: 864,
+                    end: 871,
                 },
             ),
             span: Span {
-                start: 837,
-                end: 866,
+                start: 842,
+                end: 871,
             },
         },
         span: Span {
-            start: 814,
-            end: 866,
+            start: 819,
+            end: 871,
         },
     },
     LetDecl {
@@ -315,22 +315,22 @@ expression: result.items
                     Ident(
                         "face_a",
                         Span {
-                            start: 895,
-                            end: 901,
+                            start: 900,
+                            end: 906,
                         },
                     ),
                     Ident(
                         "coupon_a",
                         Span {
-                            start: 903,
-                            end: 911,
+                            start: 908,
+                            end: 916,
                         },
                     ),
                     Ident(
                         "ytm_a",
                         Span {
-                            start: 913,
-                            end: 918,
+                            start: 918,
+                            end: 923,
                         },
                     ),
                     Literal(
@@ -338,14 +338,14 @@ expression: result.items
                             10,
                         ),
                         Span {
-                            start: 920,
-                            end: 922,
+                            start: 925,
+                            end: 927,
                         },
                     ),
                 ],
                 span: Span {
-                    start: 890,
-                    end: 923,
+                    start: 895,
+                    end: 928,
                 },
             },
             rhs: Call {
@@ -354,22 +354,22 @@ expression: result.items
                     Ident(
                         "face_b",
                         Span {
-                            start: 945,
-                            end: 951,
+                            start: 950,
+                            end: 956,
                         },
                     ),
                     Ident(
                         "coupon_b",
                         Span {
-                            start: 953,
-                            end: 961,
+                            start: 958,
+                            end: 966,
                         },
                     ),
                     Ident(
                         "ytm_b",
                         Span {
-                            start: 963,
-                            end: 968,
+                            start: 968,
+                            end: 973,
                         },
                     ),
                     Literal(
@@ -377,37 +377,37 @@ expression: result.items
                             20,
                         ),
                         Span {
-                            start: 970,
-                            end: 972,
+                            start: 975,
+                            end: 977,
                         },
                     ),
                 ],
                 span: Span {
-                    start: 940,
-                    end: 973,
+                    start: 945,
+                    end: 978,
                 },
             },
             span: Span {
-                start: 890,
-                end: 973,
+                start: 895,
+                end: 978,
             },
         },
         span: Span {
-            start: 867,
-            end: 973,
+            start: 872,
+            end: 978,
         },
     },
     ExprItem(
         Ident(
             "portfolio",
             Span {
-                start: 975,
-                end: 984,
+                start: 980,
+                end: 989,
             },
         ),
         Span {
-            start: 975,
-            end: 984,
+            start: 980,
+            end: 989,
         },
     ),
 ]

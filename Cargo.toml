@@ -12,23 +12,23 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.78"
 license = "Apache-2.0"
 authors = ["FinLang Contributors"]
-repository = "https://github.com/finlang/finlang"
+repository = "https://github.com/spade-codee/FinLang"
 description = "A statically-typed compiled DSL for financial risk expressions"
 
 [workspace.dependencies]
 # Internal crates — referenced as path deps so the workspace builds standalone.
-finlang-lexer    = { path = "crates/finlang-lexer",    version = "0.1.0" }
-finlang-parser   = { path = "crates/finlang-parser",   version = "0.1.0" }
-finlang-types    = { path = "crates/finlang-types",    version = "0.1.0" }
-finlang-ir       = { path = "crates/finlang-ir",       version = "0.1.0" }
-finlang-codegen  = { path = "crates/finlang-codegen",  version = "0.1.0" }
-finlang-stdlib   = { path = "crates/finlang-stdlib",   version = "0.1.0" }
-finlang-lsp      = { path = "crates/finlang-lsp",      version = "0.1.0" }
+finlang-lexer    = { path = "crates/finlang-lexer",    version = "1.0.1" }
+finlang-parser   = { path = "crates/finlang-parser",   version = "1.0.1" }
+finlang-types    = { path = "crates/finlang-types",    version = "1.0.1" }
+finlang-ir       = { path = "crates/finlang-ir",       version = "1.0.1" }
+finlang-codegen  = { path = "crates/finlang-codegen",  version = "1.0.1" }
+finlang-stdlib   = { path = "crates/finlang-stdlib",   version = "1.0.1" }
+finlang-lsp      = { path = "crates/finlang-lsp",      version = "1.0.1" }
 
 # Third-party. Pinned to compatible majors so all crates resolve to a single version.
 logos                = "0.13"

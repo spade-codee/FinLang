@@ -160,6 +160,46 @@ pub enum TypeError {
         /// Source span of the collection expression.
         span: Span,
     },
+
+    /// A `let` annotation disagrees with the type of the bound value.
+    #[error("`{name}` is declared `{expected}` but its value is `{found}`")]
+    LetMismatch {
+        /// The declared name.
+        name: String,
+        /// The annotated type.
+        expected: FinType,
+        /// The type of the value.
+        found: FinType,
+        /// Source span of the value expression.
+        span: Span,
+    },
+
+    /// A `return` whose value does not match the function's declared type.
+    #[error("function returns `{expected}`, but this `return` gives `{found}`")]
+    ReturnMismatch {
+        /// The declared return type.
+        expected: FinType,
+        /// The type of the returned value.
+        found: FinType,
+        /// Source span of the `return` statement.
+        span: Span,
+    },
+
+    /// A function can reach its end, or a bare `return`, without a value.
+    #[error("function must give a `{expected}` value")]
+    MissingReturnValue {
+        /// The declared return type.
+        expected: FinType,
+        /// Source span of the function body or bare `return`.
+        span: Span,
+    },
+
+    /// A `return` statement outside any function body.
+    #[error("`return` is only allowed inside a function")]
+    ReturnOutsideFunction {
+        /// Source span of the `return` statement.
+        span: Span,
+    },
 }
 
 impl TypeError {
@@ -178,6 +218,10 @@ impl TypeError {
             | TypeError::ListElementMismatch { span, .. }
             | TypeError::IndexNotInt { span, .. }
             | TypeError::IndexedNonList { span, .. }
+            | TypeError::LetMismatch { span, .. }
+            | TypeError::ReturnMismatch { span, .. }
+            | TypeError::MissingReturnValue { span, .. }
+            | TypeError::ReturnOutsideFunction { span }
             | TypeError::MismatchedArgument { span, .. } => *span,
         }
     }
@@ -344,6 +388,45 @@ impl TypeError {
                 .with_message("cannot index into a non-list")
                 .with_labels(vec![Label::primary((), span.start..span.end)
                     .with_message(format!("type is `{found}`"))]),
+
+            TypeError::LetMismatch {
+                name,
+                expected,
+                found,
+                span,
+            } => Diagnostic::error()
+                .with_code("E013")
+                .with_message(format!(
+                    "`{name}` is declared `{expected}` but its value is `{found}`"
+                ))
+                .with_labels(vec![Label::primary((), span.start..span.end)
+                    .with_message(format!("expected `{expected}`, found `{found}`"))])
+                .with_notes(vec![format!(
+                    "if the change of dimension is intended, write it out with `as {expected}`"
+                )]),
+
+            TypeError::ReturnMismatch {
+                expected,
+                found,
+                span,
+            } => Diagnostic::error()
+                .with_code("E014")
+                .with_message("returned value has the wrong type")
+                .with_labels(vec![Label::primary((), span.start..span.end)
+                    .with_message(format!("expected `{expected}`, found `{found}`"))]),
+
+            TypeError::MissingReturnValue { expected, span } => Diagnostic::error()
+                .with_code("E015")
+                .with_message(format!("function must give a `{expected}` value"))
+                .with_labels(vec![Label::primary((), span.start..span.end)
+                    .with_message("this can finish without a value")]),
+
+            TypeError::ReturnOutsideFunction { span } => Diagnostic::error()
+                .with_code("E016")
+                .with_message("`return` is only allowed inside a function")
+                .with_labels(vec![
+                    Label::primary((), span.start..span.end).with_message("not inside a function")
+                ]),
         }
     }
 }

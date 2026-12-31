@@ -41,15 +41,18 @@ mod bonds;
 mod normal;
 mod options;
 mod rates;
+pub mod runtime;
 
 pub use abi::{
     finlang_black_scholes, finlang_bond_duration, finlang_bond_price, finlang_bs_delta,
     finlang_bs_gamma, finlang_bs_rho, finlang_bs_theta, finlang_bs_vega, finlang_discount_factor,
-    finlang_forward_price, finlang_implied_vol, finlang_pv01,
+    finlang_forward_price, finlang_implied_vol, finlang_pv01, finlang_rt_enter, finlang_rt_int_div,
+    finlang_rt_int_rem, finlang_rt_leave, finlang_rt_to_int,
 };
 pub use bonds::{bond_duration, bond_price, pv01};
 pub use options::{black_scholes, bs_delta, bs_gamma, bs_rho, bs_theta, bs_vega, implied_vol};
 pub use rates::{discount_factor, forward_price};
+pub use runtime::Fault;
 
 /// Type of European option.
 ///

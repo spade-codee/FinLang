@@ -25,7 +25,7 @@
 //! `var_calculation`) are all straight-line code: they emit only one block with
 //! no branches.  Full phi support is present for completeness.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{types, AbiParam, InstBuilder};
@@ -173,10 +173,38 @@ pub fn translate_function<M: Module>(
     // ── 6. Cache for callee FuncIds (avoid re-declaring the same function) ────
     let mut callee_cache: HashMap<String, FuncId> = HashMap::new();
 
+    // Only functions that can re-enter themselves pay for the recursion guard.
+    let guarded = is_recursive(func, program);
+
     // ── 7. Translate each block ───────────────────────────────────────────────
     for bb in &func.blocks {
         let clif_block = block_map[&bb.id];
         builder.switch_to_block(clif_block);
+
+        if guarded && bb.id == func.entry {
+            let admitted = call_runtime(
+                "finlang_rt_enter",
+                &[],
+                program,
+                module,
+                &mut builder,
+                &mut callee_cache,
+            )?;
+            let body = builder.create_block();
+            let refused = builder.create_block();
+            builder.ins().brif(admitted, body, &[], refused, &[]);
+
+            // Refused: the host discards this value once it sees the fault.
+            builder.switch_to_block(refused);
+            let dummy = match func.return_ty {
+                IrType::F64 => builder.ins().f64const(0.0),
+                IrType::I64 => builder.ins().iconst(types::I64, 0),
+                IrType::Bool => builder.ins().iconst(types::I8, 0),
+            };
+            builder.ins().return_(&[dummy]);
+
+            builder.switch_to_block(body);
+        }
 
         // Seal the entry block immediately (no back-edges lead to it).
         // Other blocks are sealed lazily after all predecessors have been filled.
@@ -224,7 +252,22 @@ pub fn translate_function<M: Module>(
                         .copied()
                         .ok_or_else(|| CodegenError::Internal(format!("v{} has no type", lhs.0)))?;
 
-                    let result = emit_binop(&mut builder, *op, lv, rv, lhs_ty)?;
+                    let helper = match (lhs_ty, op) {
+                        (IrType::I64, BinOpKind::Div) => Some("finlang_rt_int_div"),
+                        (IrType::I64, BinOpKind::Mod) => Some("finlang_rt_int_rem"),
+                        _ => None,
+                    };
+                    let result = match helper {
+                        Some(name) => call_runtime(
+                            name,
+                            &[lv, rv],
+                            program,
+                            module,
+                            &mut builder,
+                            &mut callee_cache,
+                        )?,
+                        None => emit_binop(&mut builder, *op, lv, rv, lhs_ty)?,
+                    };
                     value_map.insert(*dst, result);
                 }
 
@@ -253,21 +296,22 @@ pub fn translate_function<M: Module>(
                 Inst::CastFloatToInt { dst, src } => {
                     saw_non_phi = true;
                     let sv = lookup_value(&value_map, *src)?;
-                    let v = builder.ins().fcvt_to_sint(types::I64, sv);
+                    let v = call_runtime(
+                        "finlang_rt_to_int",
+                        &[sv],
+                        program,
+                        module,
+                        &mut builder,
+                        &mut callee_cache,
+                    )?;
                     value_map.insert(*dst, v);
                 }
 
                 // ── Calls ─────────────────────────────────────────────────────
                 Inst::Call { dst, callee, args } => {
                     saw_non_phi = true;
-                    let func_ref = resolve_callee(
-                        callee,
-                        func,
-                        program,
-                        module,
-                        &mut builder,
-                        &mut callee_cache,
-                    )?;
+                    let func_ref =
+                        resolve_callee(callee, program, module, &mut builder, &mut callee_cache)?;
 
                     let arg_vals: Result<Vec<_>, _> = args
                         .iter()
@@ -291,6 +335,16 @@ pub fn translate_function<M: Module>(
                 // ── Terminators ───────────────────────────────────────────────
                 Inst::Return { value } => {
                     saw_non_phi = true;
+                    if guarded {
+                        call_runtime(
+                            "finlang_rt_leave",
+                            &[],
+                            program,
+                            module,
+                            &mut builder,
+                            &mut callee_cache,
+                        )?;
+                    }
                     match value {
                         Some(vid) => {
                             let v = lookup_value(&value_map, *vid)?;
@@ -341,6 +395,44 @@ pub fn translate_function<M: Module>(
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+/// Return `true` if calling `func` can lead to another call of `func`.
+fn is_recursive(func: &IrFunction, program: &IrProgram) -> bool {
+    let mut seen: HashSet<&str> = HashSet::new();
+    let mut pending = vec![func];
+    while let Some(f) = pending.pop() {
+        for inst in f.blocks.iter().flat_map(|b| &b.insts) {
+            let Inst::Call { callee, .. } = inst else {
+                continue;
+            };
+            if *callee == func.name {
+                return true;
+            }
+            if seen.insert(callee) {
+                pending.extend(program.functions.iter().find(|g| g.name == *callee));
+            }
+        }
+    }
+    false
+}
+
+/// Emit a call to a runtime helper and return its result.
+fn call_runtime<M: Module>(
+    name: &str,
+    args: &[cranelift_codegen::ir::Value],
+    program: &IrProgram,
+    module: &mut M,
+    builder: &mut FunctionBuilder<'_>,
+    callee_cache: &mut HashMap<String, FuncId>,
+) -> Result<cranelift_codegen::ir::Value, CodegenError> {
+    let func_ref = resolve_callee(name, program, module, builder, callee_cache)?;
+    let call = builder.ins().call(func_ref, args);
+    builder
+        .inst_results(call)
+        .first()
+        .copied()
+        .ok_or_else(|| CodegenError::Internal(format!("{name} returned no value")))
+}
 
 /// Look up a Cranelift value in `value_map`, returning an error if not found.
 fn lookup_value(
@@ -399,8 +491,10 @@ fn emit_binop(
             BinOpKind::Add => Ok(builder.ins().iadd(lv, rv)),
             BinOpKind::Sub => Ok(builder.ins().isub(lv, rv)),
             BinOpKind::Mul => Ok(builder.ins().imul(lv, rv)),
-            BinOpKind::Div => Ok(builder.ins().sdiv(lv, rv)),
-            BinOpKind::Mod => Ok(builder.ins().srem(lv, rv)),
+            // Hardware division traps on zero, so the caller uses the runtime helpers.
+            BinOpKind::Div | BinOpKind::Mod => Err(CodegenError::Internal(
+                "integer division must go through the runtime".to_owned(),
+            )),
             BinOpKind::Eq => Ok(builder.ins().icmp(IntCC::Equal, lv, rv)),
             BinOpKind::NotEq => Ok(builder.ins().icmp(IntCC::NotEqual, lv, rv)),
             BinOpKind::Lt => Ok(builder.ins().icmp(IntCC::SignedLessThan, lv, rv)),
@@ -464,7 +558,6 @@ fn emit_unary(
 /// 2. The program's own function list — user-defined functions.
 fn resolve_callee<M: Module>(
     callee: &str,
-    _current_func: &IrFunction,
     program: &IrProgram,
     module: &mut M,
     builder: &mut FunctionBuilder<'_>,
