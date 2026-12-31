@@ -26,6 +26,7 @@
 //! * [`ty`] — the [`FinType`] enum and its scalar proxy [`ty::ScalarFinType`].
 //! * [`rules`] — the flat `static` dimensional-rules table and [`rules::lookup_rule`].
 //! * [`stdlib_sigs`] — stdlib function signatures and [`stdlib_sigs::lookup_stdlib`].
+//! * [`portfolio`] — instruments, fields and metrics of `portfolio` blocks.
 //! * [`error`] — the [`TypeError`] enum and the codespan-based [`render_error`].
 //! * [`check`] — the single-pass AST walker, [`TypeCheckResult`], [`check`],
 //!   and [`check_str`].
@@ -35,6 +36,7 @@
 
 pub mod check;
 pub mod error;
+pub mod portfolio;
 pub mod rules;
 pub mod stdlib_sigs;
 pub mod ty;

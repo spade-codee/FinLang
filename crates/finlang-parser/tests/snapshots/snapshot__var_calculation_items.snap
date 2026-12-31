@@ -13,13 +13,13 @@ expression: result.items
                 100.0,
             ),
             Span {
-                start: 323,
-                end: 328,
+                start: 316,
+                end: 321,
             },
         ),
         span: Span {
-            start: 302,
-            end: 328,
+            start: 295,
+            end: 321,
         },
     },
     LetDecl {
@@ -32,13 +32,13 @@ expression: result.items
                 100.0,
             ),
             Span {
-                start: 350,
-                end: 355,
+                start: 343,
+                end: 348,
             },
         ),
         span: Span {
-            start: 329,
-            end: 355,
+            start: 322,
+            end: 348,
         },
     },
     LetDecl {
@@ -51,13 +51,13 @@ expression: result.items
                 0.2,
             ),
             Span {
-                start: 377,
-                end: 381,
+                start: 370,
+                end: 374,
             },
         ),
         span: Span {
-            start: 356,
-            end: 381,
+            start: 349,
+            end: 374,
         },
     },
     LetDecl {
@@ -70,13 +70,13 @@ expression: result.items
                 0.03,
             ),
             Span {
-                start: 403,
-                end: 407,
+                start: 396,
+                end: 400,
             },
         ),
         span: Span {
-            start: 382,
-            end: 407,
+            start: 375,
+            end: 400,
         },
     },
     LetDecl {
@@ -89,13 +89,13 @@ expression: result.items
                 0.25,
             ),
             Span {
-                start: 429,
-                end: 433,
+                start: 422,
+                end: 426,
             },
         ),
         span: Span {
-            start: 408,
-            end: 433,
+            start: 401,
+            end: 426,
         },
     },
     LetDecl {
@@ -108,13 +108,13 @@ expression: result.items
                 1.645,
             ),
             Span {
-                start: 455,
-                end: 460,
+                start: 448,
+                end: 453,
             },
         ),
         span: Span {
-            start: 434,
-            end: 460,
+            start: 427,
+            end: 453,
         },
     },
     LetDecl {
@@ -128,54 +128,54 @@ expression: result.items
                 Ident(
                     "spot",
                     Span {
-                        start: 492,
-                        end: 496,
+                        start: 485,
+                        end: 489,
                     },
                 ),
                 Ident(
                     "strike",
                     Span {
-                        start: 498,
-                        end: 504,
+                        start: 491,
+                        end: 497,
                     },
                 ),
                 Ident(
                     "vol",
                     Span {
-                        start: 506,
-                        end: 509,
+                        start: 499,
+                        end: 502,
                     },
                 ),
                 Ident(
                     "r",
                     Span {
-                        start: 511,
-                        end: 512,
+                        start: 504,
+                        end: 505,
                     },
                 ),
                 Ident(
                     "t",
                     Span {
-                        start: 514,
-                        end: 515,
+                        start: 507,
+                        end: 508,
                     },
                 ),
                 Literal(
                     Call,
                     Span {
-                        start: 517,
-                        end: 521,
+                        start: 510,
+                        end: 514,
                     },
                 ),
             ],
             span: Span {
-                start: 483,
-                end: 522,
+                start: 476,
+                end: 515,
             },
         },
         span: Span {
-            start: 462,
-            end: 522,
+            start: 455,
+            end: 515,
         },
     },
     LetDecl {
@@ -188,13 +188,13 @@ expression: result.items
                 0.06299407883487121,
             ),
             Span {
-                start: 608,
-                end: 627,
+                start: 601,
+                end: 620,
             },
         ),
         span: Span {
-            start: 583,
-            end: 627,
+            start: 576,
+            end: 620,
         },
     },
     LetDecl {
@@ -208,19 +208,19 @@ expression: result.items
                     1000.0,
                 ),
                 Span {
-                    start: 713,
-                    end: 719,
+                    start: 706,
+                    end: 712,
                 },
             ),
             ty: Notional,
             span: Span {
-                start: 713,
-                end: 731,
+                start: 706,
+                end: 724,
             },
         },
         span: Span {
-            start: 688,
-            end: 731,
+            start: 681,
+            end: 724,
         },
     },
     LetDecl {
@@ -235,37 +235,37 @@ expression: result.items
                 lhs: Ident(
                     "vol",
                     Span {
-                        start: 757,
-                        end: 760,
+                        start: 750,
+                        end: 753,
                     },
                 ),
                 rhs: Ident(
                     "sqrt_one_day",
                     Span {
-                        start: 763,
-                        end: 775,
+                        start: 756,
+                        end: 768,
                     },
                 ),
                 span: Span {
-                    start: 757,
-                    end: 775,
+                    start: 750,
+                    end: 768,
                 },
             },
             rhs: Ident(
                 "z_95",
                 Span {
-                    start: 778,
-                    end: 782,
+                    start: 771,
+                    end: 775,
                 },
             ),
             span: Span {
-                start: 757,
-                end: 782,
+                start: 750,
+                end: 775,
             },
         },
         span: Span {
-            start: 732,
-            end: 782,
+            start: 725,
+            end: 775,
         },
     },
     LetDecl {
@@ -280,140 +280,50 @@ expression: result.items
                 lhs: Ident(
                     "position",
                     Span {
-                        start: 809,
-                        end: 817,
+                        start: 802,
+                        end: 810,
                     },
                 ),
                 rhs: Ident(
                     "delta",
                     Span {
-                        start: 820,
-                        end: 825,
+                        start: 813,
+                        end: 818,
                     },
                 ),
                 span: Span {
-                    start: 808,
-                    end: 826,
+                    start: 801,
+                    end: 819,
                 },
             },
             rhs: Ident(
                 "move_size",
                 Span {
-                    start: 829,
-                    end: 838,
+                    start: 822,
+                    end: 831,
                 },
             ),
             span: Span {
-                start: 808,
-                end: 838,
+                start: 801,
+                end: 831,
             },
         },
         span: Span {
-            start: 783,
-            end: 838,
-        },
-    },
-    PortfolioDef {
-        name: "HedgedBook",
-        legs: [
-            PortfolioLeg {
-                direction: Long,
-                size: Cast {
-                    expr: Literal(
-                        Float(
-                            1000.0,
-                        ),
-                        Span {
-                            start: 871,
-                            end: 877,
-                        },
-                    ),
-                    ty: Notional,
-                    span: Span {
-                        start: 871,
-                        end: 889,
-                    },
-                },
-                instrument: "calls",
-                at_clauses: [
-                    (
-                        "strike",
-                        Cast {
-                            expr: Literal(
-                                Float(
-                                    100.0,
-                                ),
-                                Span {
-                                    start: 915,
-                                    end: 920,
-                                },
-                            ),
-                            ty: Price,
-                            span: Span {
-                                start: 915,
-                                end: 929,
-                            },
-                        },
-                    ),
-                ],
-                span: Span {
-                    start: 865,
-                    end: 929,
-                },
-            },
-            PortfolioLeg {
-                direction: Short,
-                size: Cast {
-                    expr: Literal(
-                        Float(
-                            500.0,
-                        ),
-                        Span {
-                            start: 939,
-                            end: 944,
-                        },
-                    ),
-                    ty: Notional,
-                    span: Span {
-                        start: 939,
-                        end: 956,
-                    },
-                },
-                instrument: "underlying",
-                at_clauses: [
-                    (
-                        "spot",
-                        Ident(
-                            "spot",
-                            Span {
-                                start: 973,
-                                end: 977,
-                            },
-                        ),
-                    ),
-                ],
-                span: Span {
-                    start: 932,
-                    end: 977,
-                },
-            },
-        ],
-        span: Span {
-            start: 840,
-            end: 979,
+            start: 776,
+            end: 831,
         },
     },
     ExprItem(
         Ident(
             "var_95",
             Span {
-                start: 981,
-                end: 987,
+                start: 833,
+                end: 839,
             },
         ),
         Span {
-            start: 981,
-            end: 987,
+            start: 833,
+            end: 839,
         },
     ),
 ]

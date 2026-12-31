@@ -12,6 +12,7 @@ use finlang_lexer::Span;
 use finlang_parser::ast::BinOpKind;
 use thiserror::Error;
 
+use crate::portfolio::PortfolioProblem;
 use crate::ty::FinType;
 
 /// Every error the type checker can produce.
@@ -194,6 +195,15 @@ pub enum TypeError {
         span: Span,
     },
 
+    /// A `portfolio` block, or a use of one, is invalid.
+    #[error("{problem}")]
+    Portfolio {
+        /// What is wrong.
+        problem: PortfolioProblem,
+        /// Source span of the offending part.
+        span: Span,
+    },
+
     /// A `return` statement outside any function body.
     #[error("`return` is only allowed inside a function")]
     ReturnOutsideFunction {
@@ -222,6 +232,7 @@ impl TypeError {
             | TypeError::ReturnMismatch { span, .. }
             | TypeError::MissingReturnValue { span, .. }
             | TypeError::ReturnOutsideFunction { span }
+            | TypeError::Portfolio { span, .. }
             | TypeError::MismatchedArgument { span, .. } => *span,
         }
     }
@@ -420,6 +431,11 @@ impl TypeError {
                 .with_message(format!("function must give a `{expected}` value"))
                 .with_labels(vec![Label::primary((), span.start..span.end)
                     .with_message("this can finish without a value")]),
+
+            TypeError::Portfolio { problem, span } => Diagnostic::error()
+                .with_code("E017")
+                .with_message(problem.to_string())
+                .with_labels(vec![Label::primary((), span.start..span.end)]),
 
             TypeError::ReturnOutsideFunction { span } => Diagnostic::error()
                 .with_code("E016")

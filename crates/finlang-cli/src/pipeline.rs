@@ -7,7 +7,6 @@
 use finlang_codegen::{CodegenError, Fault, JitProgram, ScalarValue};
 use finlang_ir::validate::ValidationError;
 use finlang_ir::{const_fold, dce, lower, validate_ssa, IrProgram, LowerError};
-use finlang_parser::ast::Item;
 use finlang_parser::{parse_str, ParseError};
 use finlang_types::{check, TypeError};
 
@@ -15,8 +14,6 @@ use finlang_types::{check, TypeError};
 pub struct PipelineOutput {
     /// The fully-optimised, SSA-validated IR program.
     pub program: IrProgram,
-    /// Things the user should know about a program that still compiled.
-    pub warnings: Vec<String>,
 }
 
 /// Every failure mode the pipeline can produce, in source-order layers.
@@ -79,17 +76,7 @@ pub fn compile_to_ir(source: &str) -> Result<PipelineOutput, PipelineError> {
     const_fold(&mut program);
     dce(&mut program);
     validate_ssa(&program).map_err(PipelineError::Validate)?;
-    let warnings = parsed
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            Item::PortfolioDef { name, .. } => Some(format!(
-                "portfolio `{name}` was type-checked but not priced: portfolio pricing is not implemented yet"
-            )),
-            _ => None,
-        })
-        .collect();
-    Ok(PipelineOutput { program, warnings })
+    Ok(PipelineOutput { program })
 }
 
 /// Execute a compiled program, rejecting results that are not usable numbers.

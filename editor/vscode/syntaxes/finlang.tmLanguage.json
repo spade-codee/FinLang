@@ -42,7 +42,7 @@
     },
     "keywords": {
       "name": "keyword.control.finlang",
-      "match": "\\b(let|fn|if|else|match|for|in|return|as|portfolio|long|short|at)\\b"
+      "match": "\\b(let|fn|if|else|match|for|in|return|as|portfolio|market|long|short|at)\\b"
     },
     "constants": {
       "name": "constant.language.finlang",
@@ -54,7 +54,7 @@
     },
     "stdlib": {
       "name": "support.function.finlang",
-      "match": "\\b(black_scholes|bs_delta|bs_gamma|bs_vega|bs_theta|bs_rho|implied_vol|bond_price|bond_duration|pv01|discount_factor)\\b"
+      "match": "\\b(black_scholes|bs_delta|bs_gamma|bs_vega|bs_theta|bs_rho|implied_vol|bond_price|bond_duration|pv01|discount_factor)\\b|\\b(value|delta|gamma|vega|theta|rho|var)(?=\\s*\\()"
     },
     "operators": {
       "name": "keyword.operator.finlang",

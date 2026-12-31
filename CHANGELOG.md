@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `portfolio` blocks are priced. A `market` line holds shared inputs, legs are
+  `call`, `put` or `stock`, and `value`, `delta`, `gamma`, `vega`, `theta`,
+  `rho` and `var` read the whole book. See `examples/option_book.fin`.
+- Editor completion for portfolio metrics, instruments and fields.
+
+### Changed
+
+- Portfolio blocks are fully checked (E017). The old placeholder form
+  (`long 1000.0 as notional calls at …`) no longer compiles: use a plain count
+  and `call`, `put` or `stock`.
+
+### Fixed
+
+- A program ending in a `let` whose type differs from its last expression no
+  longer fails with an internal error.
+
 ## 1.0.1 (unreleased)
 
 ### Fixed

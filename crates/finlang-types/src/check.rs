@@ -28,9 +28,12 @@
 use std::collections::HashMap;
 
 use finlang_lexer::Span;
-use finlang_parser::ast::{Expr, Item, LiteralKind, PortfolioLeg, Stmt, UnaryOpKind};
+use finlang_parser::ast::{
+    Expr, Item, LiteralKind, PortfolioField, PortfolioLeg, Stmt, UnaryOpKind,
+};
 
 use crate::error::TypeError;
+use crate::portfolio::{field_type, Instrument, Metric, PortfolioProblem, MARKET_FIELDS};
 use crate::rules::lookup_rule;
 use crate::stdlib_sigs::lookup_stdlib;
 use crate::ty::{annotation_to_fin_type, FinType};
@@ -107,6 +110,9 @@ struct TypeChecker {
     symbols: SymbolTable,
     /// Declared return type of the function being checked, if any.
     return_ty: Option<FinType>,
+    /// Portfolios defined so far, and whether each has a market `vol`.
+    portfolios: HashMap<String, bool>,
+    metric_calls: HashMap<Span, Metric>,
 }
 
 impl TypeChecker {
@@ -116,6 +122,8 @@ impl TypeChecker {
             expr_types: HashMap::new(),
             symbols: SymbolTable::new(),
             return_ty: None,
+            portfolios: HashMap::new(),
+            metric_calls: HashMap::new(),
         }
     }
 
@@ -238,15 +246,14 @@ impl TypeChecker {
             }
 
             Item::PortfolioDef {
-                name: _,
+                name,
+                market,
                 legs,
                 span,
             } => {
-                self.symbols.push_scope();
-                for leg in legs {
-                    self.check_portfolio_leg(leg);
-                }
-                self.symbols.pop_scope();
+                self.check_portfolio(market, legs);
+                let has_vol = market.iter().any(|f| f.name == "vol");
+                self.portfolios.insert(name.clone(), has_vol);
                 self.record(*span, FinType::Unknown);
             }
 
@@ -261,12 +268,130 @@ impl TypeChecker {
         }
     }
 
-    fn check_portfolio_leg(&mut self, leg: &PortfolioLeg) {
-        // The size expression is most commonly `N as notional` or similar.
-        self.check_expr(&leg.size, None);
-        for (_name, val) in &leg.at_clauses {
-            self.check_expr(val, None);
+    fn portfolio_error(&mut self, problem: PortfolioProblem, span: Span) -> FinType {
+        self.error(TypeError::Portfolio { problem, span })
+    }
+
+    fn check_portfolio(&mut self, market: &[PortfolioField], legs: &[PortfolioLeg]) {
+        self.check_portfolio_fields(market, "market", MARKET_FIELDS);
+
+        for leg in legs {
+            let size_ty = self.check_expr(&leg.size, None);
+            if !matches!(size_ty, FinType::Numeric | FinType::Int | FinType::Unknown) {
+                self.portfolio_error(PortfolioProblem::SizeType(size_ty), leg.size.span());
+            }
+
+            let Some(instrument) = Instrument::from_name(&leg.instrument) else {
+                self.portfolio_error(
+                    PortfolioProblem::UnknownInstrument(leg.instrument.clone()),
+                    leg.instrument_span,
+                );
+                continue;
+            };
+            self.check_portfolio_fields(&leg.at_clauses, &leg.instrument, instrument.leg_fields());
+            for field in instrument.required_fields().iter().copied() {
+                let set = leg.at_clauses.iter().chain(market).any(|f| f.name == field);
+                if !set {
+                    self.portfolio_error(
+                        PortfolioProblem::MissingField {
+                            field,
+                            owner: leg.instrument.clone(),
+                        },
+                        leg.span,
+                    );
+                }
+            }
         }
+    }
+
+    /// Check names, repeats and types of the fields set by one `market` line
+    /// or leg.
+    fn check_portfolio_fields(
+        &mut self,
+        fields: &[PortfolioField],
+        owner: &str,
+        allowed: &'static [&'static str],
+    ) {
+        for (i, field) in fields.iter().enumerate() {
+            let Some(expected) =
+                field_type(&field.name).filter(|_| allowed.contains(&field.name.as_str()))
+            else {
+                self.portfolio_error(
+                    PortfolioProblem::UnknownField {
+                        field: field.name.clone(),
+                        owner: format!("`{owner}`"),
+                        allowed,
+                    },
+                    field.name_span,
+                );
+                continue;
+            };
+            if fields[..i].iter().any(|f| f.name == field.name) {
+                self.portfolio_error(
+                    PortfolioProblem::DuplicateField(field.name.clone()),
+                    field.name_span,
+                );
+            }
+            let found = self.check_expr(&field.value, Some(&expected));
+            if !is_assignable(&found, &expected) {
+                self.portfolio_error(
+                    PortfolioProblem::FieldType {
+                        field: field.name.clone(),
+                        expected,
+                        found,
+                    },
+                    field.value.span(),
+                );
+            }
+        }
+    }
+
+    /// Check `value(Book)`, `var(Book, 0.95)` and the other metric calls.
+    fn check_metric_call(&mut self, metric: Metric, args: &[Expr], span: Span) -> FinType {
+        if args.len() != metric.arity() {
+            return self.error(TypeError::WrongArity {
+                fn_name: metric.name().to_owned(),
+                expected: metric.arity(),
+                found: args.len(),
+                span,
+            });
+        }
+        if self.return_ty.is_some() {
+            return self.portfolio_error(PortfolioProblem::InsideFunction(metric.name()), span);
+        }
+        let has_vol = match &args[0] {
+            Expr::Ident(name, _) => self.portfolios.get(name).copied(),
+            _ => None,
+        };
+        let Some(has_vol) = has_vol else {
+            return self.portfolio_error(
+                PortfolioProblem::NotAPortfolio(metric.name()),
+                args[0].span(),
+            );
+        };
+        if metric == Metric::Var && !has_vol {
+            return self.portfolio_error(
+                PortfolioProblem::MissingField {
+                    field: "vol",
+                    owner: metric.name().to_owned(),
+                },
+                span,
+            );
+        }
+        if let Some(confidence) = args.get(1) {
+            let found = self.check_expr(confidence, Some(&FinType::Rate));
+            if !is_assignable(&found, &FinType::Rate) {
+                self.errors.push(TypeError::MismatchedArgument {
+                    fn_name: metric.name().to_owned(),
+                    arg_index: 1,
+                    expected: FinType::Rate,
+                    found,
+                    span: confidence.span(),
+                });
+            }
+        }
+        self.metric_calls.insert(span, metric);
+        metric.result_type()
     }
 
     // ── Statement checking ────────────────────────────────────────────────────
@@ -399,6 +524,8 @@ impl TypeChecker {
                         }
                     }
                     ty
+                } else if self.portfolios.contains_key(name) {
+                    self.portfolio_error(PortfolioProblem::NotAValue(name.clone()), *span)
                 } else {
                     self.error(TypeError::UnknownIdentifier {
                         name: name.clone(),
@@ -650,6 +777,11 @@ impl TypeChecker {
             return *ret;
         }
 
+        // Portfolio metrics are not reserved words: a user function wins.
+        if let Some(metric) = Metric::from_name(name) {
+            return self.check_metric_call(metric, args, span);
+        }
+
         // Then check stdlib.
         if let Some(sig) = lookup_stdlib(name) {
             if args.len() != sig.params.len() {
@@ -852,6 +984,8 @@ pub struct TypeCheckResult {
     ///
     /// Used by the LSP for hover-type display.
     pub expr_types: HashMap<Span, FinType>,
+    /// Calls that resolved to a portfolio metric, keyed by the call's span.
+    pub metric_calls: HashMap<Span, Metric>,
 }
 
 /// Type-check a pre-parsed list of top-level items.
@@ -873,6 +1007,7 @@ pub fn check(program: &[Item]) -> TypeCheckResult {
     TypeCheckResult {
         errors: tc.errors,
         expr_types: tc.expr_types,
+        metric_calls: tc.metric_calls,
     }
 }
 

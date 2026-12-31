@@ -25,3 +25,49 @@ pub fn norm_cdf(x: f64) -> f64 {
 pub fn norm_pdf(x: f64) -> f64 {
     libm::exp(-0.5 * x * x) / libm::sqrt(2.0 * PI)
 }
+
+/// Inverse of [`norm_cdf`]: the `x` with `norm_cdf(x) == p`, for `0 < p < 1`.
+///
+/// Bisection on the CDF. It is slower than a rational approximation but has no
+/// coefficients to get wrong, and it is as accurate as `norm_cdf` itself.
+pub fn norm_quantile(p: f64) -> f64 {
+    // norm_cdf(-40) is 0 and norm_cdf(40) is 1 in f64.
+    let (mut lo, mut hi) = (-40.0_f64, 40.0_f64);
+    loop {
+        let mid = 0.5 * (lo + hi);
+        if mid <= lo || mid >= hi {
+            return mid;
+        }
+        if norm_cdf(mid) < p {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{norm_cdf, norm_quantile};
+
+    #[test]
+    fn quantile_matches_published_values() {
+        for (p, z) in [
+            (0.5, 0.0),
+            (0.9, 1.281_551_565_544_600_4),
+            (0.95, 1.644_853_626_951_472_2),
+            (0.99, 2.326_347_874_040_840_8),
+            (0.025, -1.959_963_984_540_054),
+        ] {
+            assert!((norm_quantile(p) - z).abs() < 1e-12, "p = {p}");
+        }
+    }
+
+    #[test]
+    fn quantile_inverts_the_cdf() {
+        for i in 1..100 {
+            let p = f64::from(i) / 100.0;
+            assert!((norm_cdf(norm_quantile(p)) - p).abs() < 1e-15);
+        }
+    }
+}

@@ -2,8 +2,8 @@
 //
 // Simple one-day delta-normal VaR for a long-call book.
 //
-// The `portfolio` block at the end is type-checked only; FinLang does not
-// price portfolio legs yet, so it has no effect on the result.
+// This spells the arithmetic out by hand. `option_book.fin` gets the same
+// measure for a whole portfolio from `var(Book, 0.95)`.
 //
 // Reference value (z = 1.645, 1-day, 20% vol):
 //
@@ -25,10 +25,5 @@ let sqrt_one_day: rate = 0.06299407883487121
 let position: notional = 1000.0 as notional
 let move_size: rate    = vol * sqrt_one_day * z_95
 let var_95:    price   = (position * delta) * move_size
-
-portfolio HedgedBook {
-  long  1000.0 as notional  calls       at strike = 100.0 as price
-  short  500.0 as notional  underlying  at spot
-}
 
 var_95

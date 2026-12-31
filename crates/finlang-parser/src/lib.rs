@@ -394,7 +394,7 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// `portfolio NAME { LEG* }`
+    /// `portfolio NAME { (MARKET | LEG)* }`
     fn parse_portfolio_def(&mut self) -> Option<ast::Item> {
         let start = self.current_span();
         self.advance(); // consume `portfolio`
@@ -403,26 +403,23 @@ impl<'a> Parser<'a> {
         self.expect(&Token::LBrace, "'{'")?;
         self.eat_semis();
 
+        let mut market: Vec<ast::PortfolioField> = Vec::new();
         let mut legs: Vec<ast::PortfolioLeg> = Vec::new();
         loop {
             match self.peek() {
                 Token::RBrace | Token::Eof => break,
+                // `market` is only special here, so it stays usable as a name.
+                Token::Ident(word) if word == "market" => {
+                    self.advance();
+                    if self.parse_market_fields(&mut market).is_none() {
+                        self.skip_to_portfolio_entry();
+                    }
+                    self.eat_semis();
+                }
                 Token::Long | Token::Short => {
                     match self.parse_portfolio_leg() {
                         Some(leg) => legs.push(leg),
-                        None => {
-                            // recover: skip to next leg or closing brace
-                            loop {
-                                match self.peek() {
-                                    Token::Long | Token::Short | Token::RBrace | Token::Eof => {
-                                        break
-                                    }
-                                    _ => {
-                                        self.advance();
-                                    }
-                                }
-                            }
-                        }
+                        None => self.skip_to_portfolio_entry(),
                     }
                     self.eat_semis();
                 }
@@ -431,11 +428,12 @@ impl<'a> Parser<'a> {
                     let span = self.current_span();
                     let found = self.peek().to_string();
                     self.errors.push(ParseError::UnexpectedToken {
-                        expected: "'long', 'short', or '}'".to_owned(),
+                        expected: "'market', 'long', 'short', or '}'".to_owned(),
                         found,
                         span,
                     });
                     self.advance();
+                    self.skip_to_portfolio_entry();
                 }
             }
         }
@@ -443,10 +441,53 @@ impl<'a> Parser<'a> {
         let end = self.current_span();
         self.expect(&Token::RBrace, "'}'")?;
         let span = start.merge(end);
-        Some(ast::Item::PortfolioDef { name, legs, span })
+        Some(ast::Item::PortfolioDef {
+            name,
+            market,
+            legs,
+            span,
+        })
     }
 
-    /// `(long | short) EXPR IDENT (at IDENT = EXPR)*`
+    /// Recover inside a portfolio block: skip to the next entry or its end.
+    fn skip_to_portfolio_entry(&mut self) {
+        loop {
+            match self.peek() {
+                Token::Long | Token::Short | Token::RBrace | Token::Eof => break,
+                Token::Ident(word) if word == "market" => break,
+                _ => {
+                    self.advance();
+                }
+            }
+        }
+    }
+
+    /// `FIELD (, FIELD)*` after `market`
+    fn parse_market_fields(&mut self, market: &mut Vec<ast::PortfolioField>) -> Option<()> {
+        loop {
+            market.push(self.parse_portfolio_field()?);
+            if !self.eat(&Token::Comma) {
+                return Some(());
+            }
+        }
+    }
+
+    /// `NAME = EXPR`, or a bare `NAME` meaning `NAME = NAME`
+    fn parse_portfolio_field(&mut self) -> Option<ast::PortfolioField> {
+        let (name, name_span) = self.expect_ident("field name")?;
+        let value = if self.eat(&Token::Eq) {
+            self.parse_expr()?
+        } else {
+            ast::Expr::Ident(name.clone(), name_span)
+        };
+        Some(ast::PortfolioField {
+            name,
+            value,
+            name_span,
+        })
+    }
+
+    /// `(long | short) EXPR IDENT (at FIELD)*`
     fn parse_portfolio_leg(&mut self) -> Option<ast::PortfolioLeg> {
         let start = self.current_span();
 
@@ -474,36 +515,23 @@ impl<'a> Parser<'a> {
         let size = self.parse_expr()?;
 
         // instrument identifier
-        let (instrument, _) = self.expect_ident("instrument name")?;
+        let (instrument, instrument_span) = self.expect_ident("instrument name")?;
 
-        // at clauses: `at NAME = EXPR` or `at NAME` (bare identifier — no = EXPR)
-        let mut at_clauses: Vec<(String, ast::Expr)> = Vec::new();
+        let mut at_clauses: Vec<ast::PortfolioField> = Vec::new();
         while self.eat(&Token::At) {
-            let (clause_name, clause_span) = self.expect_ident("at-clause name")?;
-            // Check if followed by `=`
-            if self.eat(&Token::Eq) {
-                let clause_val = self.parse_expr()?;
-                at_clauses.push((clause_name, clause_val));
-            } else {
-                // bare `at NAME` — treat as `at NAME = Ident(NAME)`
-                at_clauses.push((
-                    clause_name.clone(),
-                    ast::Expr::Ident(clause_name, clause_span),
-                ));
-            }
+            at_clauses.push(self.parse_portfolio_field()?);
         }
 
-        let end = if let Some((_, last_expr)) = at_clauses.last() {
-            last_expr.span()
-        } else {
-            size.span()
-        };
+        let end = at_clauses
+            .last()
+            .map_or(instrument_span, |clause| clause.value.span());
         let span = start.merge(end);
 
         Some(ast::PortfolioLeg {
             direction,
             size,
             instrument,
+            instrument_span,
             at_clauses,
             span,
         })

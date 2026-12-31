@@ -7,6 +7,7 @@
 //!    latest successful parse — no scope-precise tracking in v0.1).
 
 use finlang_parser::ast::Item;
+use finlang_types::portfolio::{Metric, MARKET_FIELDS};
 use finlang_types::stdlib_sigs::{lookup_stdlib, stdlib_names};
 use tower_lsp::lsp_types::{
     CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind,
@@ -28,6 +29,10 @@ const KEYWORDS: &[&str] = &[
     "true",
     "false",
     "portfolio",
+    "market",
+    "long",
+    "short",
+    "at",
 ];
 
 /// All built-in financial / scalar type names.
@@ -94,6 +99,37 @@ pub fn completions(analysis: &Analysis) -> Vec<CompletionItem> {
             }),
             ..Default::default()
         });
+    }
+
+    for metric in Metric::ALL {
+        items.push(CompletionItem {
+            label: metric.name().to_owned(),
+            kind: Some(CompletionItemKind::FUNCTION),
+            detail: Some(metric.signature()),
+            documentation: Some(Documentation::String(metric.doc().to_owned())),
+            ..Default::default()
+        });
+    }
+
+    for name in ["call", "put", "stock"] {
+        items.push(CompletionItem {
+            label: name.to_owned(),
+            kind: Some(CompletionItemKind::CONSTANT),
+            detail: Some("portfolio instrument".to_owned()),
+            ..Default::default()
+        });
+    }
+
+    for name in MARKET_FIELDS.iter().chain(&["strike"]) {
+        // `rate` is already offered as a type name.
+        if !TYPE_NAMES.contains(name) {
+            items.push(CompletionItem {
+                label: (*name).to_owned(),
+                kind: Some(CompletionItemKind::FIELD),
+                detail: Some("portfolio field".to_owned()),
+                ..Default::default()
+            });
+        }
     }
 
     // User-defined identifiers from top-level items.

@@ -208,20 +208,3 @@ fn invalid_pricing_inputs_are_reported() {
 fn programs_with_nothing_to_run_say_so() {
     fails("empty", "", "nothing to evaluate");
 }
-
-#[test]
-fn unpriced_portfolio_warns() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/var_calculation.fin"
-    );
-    let out = Command::new(env!("CARGO_BIN_EXE_finlang"))
-        .args(["run", path])
-        .output()
-        .expect("spawn finlang");
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        err.contains("`HedgedBook`") && err.contains("not priced"),
-        "{err}"
-    );
-}

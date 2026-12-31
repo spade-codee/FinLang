@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use colored::Colorize;
 use finlang_codegen::{JitEngine, ScalarValue};
 
-use crate::diag::{report, warn};
+use crate::diag::report;
 use crate::pipeline::{compile_to_ir, execute, PipelineError};
 
 /// Read `path`, run the full pipeline, JIT compile, and execute `__main__`.
@@ -29,7 +29,6 @@ pub fn run_file(path: &Path, quiet: bool) -> Result<i32> {
             return Ok(1);
         }
     };
-    warn(&out.warnings, quiet);
 
     let mut engine = match JitEngine::new() {
         Ok(e) => e,
