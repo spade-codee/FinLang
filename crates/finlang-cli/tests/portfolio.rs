@@ -2,10 +2,14 @@
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn run(name: &str, source: &str) -> (Option<i32>, String, String) {
-    let path: PathBuf =
-        std::env::temp_dir().join(format!("finlang_pf_{}_{name}.fin", std::process::id()));
+    // Tests run in parallel and may reuse a name, so number the files.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let file = format!("finlang_pf_{}_{id}_{name}.fin", std::process::id());
+    let path: PathBuf = std::env::temp_dir().join(file);
     std::fs::write(&path, source).expect("write program");
     let out = Command::new(env!("CARGO_BIN_EXE_finlang"))
         .args(["--quiet", "run"])
