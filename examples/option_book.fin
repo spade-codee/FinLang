@@ -1,0 +1,25 @@
+// option_book.fin
+//
+// A book of options on one stock, priced as a whole. The `market` line is
+// shared by every leg; a leg states only what is its own.
+//
+// Reference values:
+//
+//   value(Book)     = -366.819119
+//   delta(Book)     =    1.965949
+//   gamma(Book)     =    0.163668
+//   vega(Book)      =  163.668031
+//   var(Book, 0.95) =    4.074077
+
+portfolio Book {
+  market spot = 100.0, vol = 0.20, rate = 0.05
+
+  long  10 call  at strike = 105.0 at expiry = 0.5
+  short  5 put   at strike = 95.0  at expiry = 0.5
+  short  4 stock
+}
+
+let net_delta: rate  = delta(Book)
+let one_day:   price = var(Book, 0.95)
+
+value(Book)

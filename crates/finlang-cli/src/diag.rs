@@ -59,15 +59,6 @@ pub fn report(file_name: &str, source: &str, err: &PipelineError, quiet: bool) {
     }
 }
 
-/// Print compiler warnings to stderr unless `quiet` is set.
-pub fn warn(warnings: &[String], quiet: bool) {
-    if !quiet {
-        for w in warnings {
-            eprintln!("{} {w}", "warning:".yellow().bold());
-        }
-    }
-}
-
 /// Render a single [`ParseError`] with a caret span.
 ///
 /// Output shape:

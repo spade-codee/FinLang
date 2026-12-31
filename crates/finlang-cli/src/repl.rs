@@ -30,7 +30,7 @@ use finlang_types::check;
 use rustyline::error::ReadlineError;
 use rustyline::DefaultEditor;
 
-use crate::diag::{report, warn};
+use crate::diag::report;
 use crate::pipeline::{compile_to_ir, execute, PipelineError};
 
 /// Enter the interactive REPL.  Returns when the user issues `:quit` or sends
@@ -292,10 +292,7 @@ fn cmd_load(arg: &str, quiet: bool) {
 /// Evaluate a free-form input as a complete top-level program.
 fn evaluate(input: &str, quiet: bool) {
     let program = match compile_to_ir(input) {
-        Ok(o) => {
-            warn(&o.warnings, quiet);
-            o.program
-        }
+        Ok(o) => o.program,
         Err(e) => {
             report("<repl>", input, &e, quiet);
             return;

@@ -17,13 +17,18 @@
 //!
 //! Top-level `let` declarations and the trailing expression of a source file
 //! are lowered into a synthetic `__main__` function.  User-defined `fn` items
-//! become their own [`IrFunction`]s.  `portfolio` blocks are type-checked but
-//! not priced yet, so they produce no IR.
+//! become their own [`IrFunction`]s.  A `portfolio` block evaluates its fields
+//! where it is declared; each metric call (`value(Book)`, …) then expands into
+//! one stdlib call per leg plus the weighted sum.
 
 use std::collections::HashMap;
 
 use finlang_lexer::Span;
-use finlang_parser::ast::{BinOpKind, Expr, Item, LiteralKind, Stmt, TypeAnnotation, UnaryOpKind};
+use finlang_parser::ast::{
+    BinOpKind, Expr, Item, LegDirection, LiteralKind, PortfolioField, PortfolioLeg, Stmt,
+    TypeAnnotation, UnaryOpKind,
+};
+use finlang_types::portfolio::{Instrument, Metric};
 use finlang_types::ty::{annotation_to_fin_type, FinType};
 use finlang_types::TypeCheckResult;
 
@@ -64,7 +69,10 @@ pub fn lower(items: &[Item], types: &TypeCheckResult) -> Result<IrProgram, Lower
     let mut prog = IrProgram {
         functions: Vec::new(),
     };
-    let mut lowerer = Lowerer { types };
+    let mut lowerer = Lowerer {
+        types,
+        portfolios: HashMap::new(),
+    };
 
     // Separate top-level lets / expr-items (→ __main__) from fn defs.
     let mut main_items: Vec<&Item> = Vec::new();
@@ -73,8 +81,9 @@ pub fn lower(items: &[Item], types: &TypeCheckResult) -> Result<IrProgram, Lower
     for item in items {
         match item {
             Item::FnDef { .. } => other_items.push(item),
-            Item::PortfolioDef { .. } => {}
-            Item::LetDecl { .. } | Item::ExprItem(_, _) => main_items.push(item),
+            Item::LetDecl { .. } | Item::ExprItem(_, _) | Item::PortfolioDef { .. } => {
+                main_items.push(item);
+            }
         }
     }
 
@@ -97,7 +106,11 @@ pub fn lower(items: &[Item], types: &TypeCheckResult) -> Result<IrProgram, Lower
     }
 
     // Lower __main__ last so it can reference globals.
-    if !main_items.is_empty() {
+    // A portfolio alone gives nothing to return.
+    if main_items
+        .iter()
+        .any(|item| !matches!(item, Item::PortfolioDef { .. }))
+    {
         let main_fn = lowerer.lower_main(&main_items)?;
         prog.functions.insert(0, main_fn);
     }
@@ -136,8 +149,34 @@ fn annotation_to_ir(ann: &TypeAnnotation) -> Result<IrType, LowerError> {
 
 // ── Lowerer ───────────────────────────────────────────────────────────────────
 
+/// The evaluated fields of a `portfolio` block.
+struct LoweredPortfolio {
+    spot: Option<ValueId>,
+    vol: Option<ValueId>,
+    legs: Vec<LoweredLeg>,
+}
+
+/// One leg, with fields resolved against the `market` line.
+struct LoweredLeg {
+    /// Units held; negative for a short leg.
+    quantity: ValueId,
+    kind: LoweredInstrument,
+}
+
+enum LoweredInstrument {
+    Stock,
+    Option {
+        /// Stdlib discriminant: 0 for a call, 1 for a put.
+        opt: i64,
+        /// Spot, strike, vol, rate and expiry, in stdlib argument order.
+        args: Vec<ValueId>,
+    },
+}
+
 struct Lowerer<'tcx> {
     types: &'tcx TypeCheckResult,
+    /// Portfolios declared so far in `__main__`.
+    portfolios: HashMap<String, LoweredPortfolio>,
 }
 
 impl<'tcx> Lowerer<'tcx> {
@@ -181,10 +220,20 @@ impl<'tcx> Lowerer<'tcx> {
                     let vid = self.lower_expr(expr, None, &mut builder)?;
                     last_value = Some(vid);
                 }
-                _ => unreachable!(),
+                Item::PortfolioDef {
+                    name, market, legs, ..
+                } => {
+                    let lowered = self.lower_portfolio(market, legs, &mut builder)?;
+                    self.portfolios.insert(name.clone(), lowered);
+                }
+                Item::FnDef { .. } => unreachable!(),
             }
         }
 
+        // The last `let` may have a different type from the last expression.
+        if let Some(value) = last_value {
+            builder.func.return_ty = builder.value_type(value);
+        }
         builder.emit(Inst::Return { value: last_value });
         Ok(builder.finish())
     }
@@ -212,6 +261,150 @@ impl<'tcx> Lowerer<'tcx> {
         builder.emit(Inst::Return { value: Some(val) });
 
         Ok(builder.finish())
+    }
+
+    // ── portfolio ─────────────────────────────────────────────────────────────
+
+    fn lower_portfolio(
+        &mut self,
+        market: &[PortfolioField],
+        legs: &[PortfolioLeg],
+        b: &mut FunctionBuilder,
+    ) -> Result<LoweredPortfolio, LowerError> {
+        let market = self.lower_fields(market, b)?;
+        let mut lowered = Vec::with_capacity(legs.len());
+        for leg in legs {
+            let mut quantity = self.lower_expr(&leg.size, Some(IrType::F64), b)?;
+            if b.value_type(quantity) == IrType::I64 {
+                quantity = b.int_to_float(quantity);
+            }
+            if leg.direction == LegDirection::Short {
+                let dst = b.alloc(IrType::F64);
+                b.emit(Inst::UnaryOp {
+                    dst,
+                    op: UnaryOpKind::Neg,
+                    operand: quantity,
+                });
+                quantity = dst;
+            }
+
+            let own = self.lower_fields(&leg.at_clauses, b)?;
+            let instrument = Instrument::from_name(&leg.instrument)
+                .ok_or(LowerError::UnsupportedConstruct("portfolio instrument"))?;
+            let option = |opt| -> Result<LoweredInstrument, LowerError> {
+                let args = ["spot", "strike", "vol", "rate", "expiry"]
+                    .iter()
+                    .map(|field| {
+                        own.get(field)
+                            .or_else(|| market.get(field))
+                            .copied()
+                            .ok_or_else(|| LowerError::UndefinedVariable((*field).to_owned()))
+                    })
+                    .collect::<Result<_, _>>()?;
+                Ok(LoweredInstrument::Option { opt, args })
+            };
+            let kind = match instrument {
+                Instrument::Stock => LoweredInstrument::Stock,
+                Instrument::Call => option(0)?,
+                Instrument::Put => option(1)?,
+            };
+            lowered.push(LoweredLeg { quantity, kind });
+        }
+        Ok(LoweredPortfolio {
+            spot: market.get("spot").copied(),
+            vol: market.get("vol").copied(),
+            legs: lowered,
+        })
+    }
+
+    fn lower_fields<'f>(
+        &mut self,
+        fields: &'f [PortfolioField],
+        b: &mut FunctionBuilder,
+    ) -> Result<HashMap<&'f str, ValueId>, LowerError> {
+        fields
+            .iter()
+            .map(|f| {
+                let value = self.lower_expr(&f.value, Some(IrType::F64), b)?;
+                Ok((f.name.as_str(), value))
+            })
+            .collect()
+    }
+
+    /// Expand a metric call into its per-leg pricing calls and weighted sum.
+    fn lower_metric(
+        &mut self,
+        metric: Metric,
+        args: &[Expr],
+        b: &mut FunctionBuilder,
+    ) -> Result<ValueId, LowerError> {
+        // Evaluate the confidence before borrowing the portfolio.
+        let confidence = args
+            .get(1)
+            .map(|e| self.lower_expr(e, Some(IrType::F64), b))
+            .transpose()?;
+        let Some(Expr::Ident(name, _)) = args.first() else {
+            return Err(LowerError::UnsupportedConstruct("portfolio metric"));
+        };
+        let missing = |what: &str| LowerError::UndefinedVariable(format!("{name}.{what}"));
+        let book = self
+            .portfolios
+            .get(name)
+            .ok_or_else(|| LowerError::UndefinedVariable(name.clone()))?;
+
+        // VaR is a function of the book's delta.
+        let (option_fn, takes_opt) = match metric {
+            Metric::Value => ("finlang_black_scholes", true),
+            Metric::Delta | Metric::Var => ("finlang_bs_delta", true),
+            Metric::Gamma => ("finlang_bs_gamma", false),
+            Metric::Vega => ("finlang_bs_vega", false),
+            Metric::Theta => ("finlang_bs_theta", true),
+            Metric::Rho => ("finlang_bs_rho", true),
+        };
+
+        let mut total: Option<ValueId> = None;
+        for leg in &book.legs {
+            let contribution = match &leg.kind {
+                LoweredInstrument::Stock => match metric {
+                    Metric::Value => {
+                        let spot = book.spot.ok_or_else(|| missing("spot"))?;
+                        b.binop(BinOpKind::Mul, leg.quantity, spot)
+                    }
+                    Metric::Delta | Metric::Var => leg.quantity,
+                    // Stock has no other sensitivities.
+                    Metric::Gamma | Metric::Vega | Metric::Theta | Metric::Rho => continue,
+                },
+                LoweredInstrument::Option { opt, args } => {
+                    let mut call_args = args.clone();
+                    if takes_opt {
+                        let dst = b.alloc(IrType::I64);
+                        b.emit(Inst::ConstI64 { dst, value: *opt });
+                        call_args.push(dst);
+                    }
+                    let unit = b.call(option_fn, call_args);
+                    b.binop(BinOpKind::Mul, leg.quantity, unit)
+                }
+            };
+            total = Some(match total {
+                Some(sum) => b.binop(BinOpKind::Add, sum, contribution),
+                None => contribution,
+            });
+        }
+        let total = total.unwrap_or_else(|| {
+            let dst = b.alloc(IrType::F64);
+            b.emit(Inst::ConstF64 { dst, value: 0.0 });
+            dst
+        });
+
+        match confidence {
+            // An empty book has no spot, and nothing at risk.
+            Some(confidence) if !book.legs.is_empty() => {
+                let spot = book.spot.ok_or_else(|| missing("spot"))?;
+                let vol = book.vol.ok_or_else(|| missing("vol"))?;
+                Ok(b.call("finlang_delta_var", vec![total, spot, vol, confidence]))
+            }
+            _ => Ok(total),
+        }
     }
 
     // ── Expression lowering ───────────────────────────────────────────────────
@@ -378,6 +571,9 @@ impl<'tcx> Lowerer<'tcx> {
 
             // ── Function call ─────────────────────────────────────────────────
             Expr::Call { name, args, span } => {
+                if let Some(&metric) = self.types.metric_calls.get(span) {
+                    return self.lower_metric(metric, args, b);
+                }
                 let mut arg_vals = Vec::with_capacity(args.len());
                 for arg in args {
                     let v = self.lower_expr(arg, None, b)?;
@@ -741,6 +937,24 @@ impl FunctionBuilder {
         let current = self.current_block();
         self.func.blocks.retain(|b| b.id != bid);
         self.switch_to(current);
+    }
+
+    /// Emit a float binary operation.
+    fn binop(&mut self, op: BinOpKind, lhs: ValueId, rhs: ValueId) -> ValueId {
+        let dst = self.alloc(IrType::F64);
+        self.emit(Inst::BinOp { dst, op, lhs, rhs });
+        dst
+    }
+
+    /// Emit a call to a float-returning stdlib symbol.
+    fn call(&mut self, callee: &str, args: Vec<ValueId>) -> ValueId {
+        let dst = self.alloc(IrType::F64);
+        self.emit(Inst::Call {
+            dst: Some(dst),
+            callee: callee.to_owned(),
+            args,
+        });
+        dst
     }
 
     /// Convert an integer value to a float.

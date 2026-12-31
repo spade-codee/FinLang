@@ -12,7 +12,7 @@
 use crate::runtime::{self, checked};
 use crate::{
     black_scholes, bond_duration, bond_price, bs_delta, bs_gamma, bs_rho, bs_theta, bs_vega,
-    discount_factor, forward_price, implied_vol, pv01, OptionType,
+    delta_var, discount_factor, forward_price, implied_vol, pv01, OptionType,
 };
 
 /// Black-Scholes price (extern ABI). See [`crate::black_scholes`].
@@ -139,6 +139,13 @@ pub extern "C" fn finlang_discount_factor(rate: f64, t: f64) -> f64 {
 #[no_mangle]
 pub extern "C" fn finlang_forward_price(spot: f64, r: f64, t: f64) -> f64 {
     checked("forward_price", forward_price(spot, r, t))
+}
+
+/// One-day delta-normal VaR (extern ABI), called by the `var` portfolio metric.
+/// See [`crate::delta_var`].
+#[no_mangle]
+pub extern "C" fn finlang_delta_var(delta: f64, spot: f64, vol: f64, confidence: f64) -> f64 {
+    checked("var", delta_var(delta, spot, vol, confidence))
 }
 
 /// Enter a recursive FinLang function.  Returns `0` if it must return at once

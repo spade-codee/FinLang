@@ -325,25 +325,36 @@ pub enum LegDirection {
     Short,
 }
 
+/// A named setting in a `portfolio` block: `strike = 105.0`.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+pub struct PortfolioField {
+    /// The field name (`spot`, `strike`, …).
+    pub name: String,
+    /// The value.  A bare `NAME` is synthesised as `NAME = NAME`.
+    pub value: Expr,
+    /// Source span of the name.
+    pub name_span: Span,
+}
+
 /// A single leg inside a `portfolio` block.
 ///
 /// ```text
-/// long  1000.0 as notional  calls  at strike = 100.0 as price
+/// long 10 call at strike = 105.0 at expiry = 0.5
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct PortfolioLeg {
     /// Whether this leg is long or short.
     pub direction: LegDirection,
-    /// The size expression (typically a cast: `1000.0 as notional`).
+    /// The number of units held.
     pub size: Expr,
-    /// The instrument name (`calls`, `puts`, `underlying`, …).
+    /// The instrument name (`call`, `put` or `stock`).
     pub instrument: String,
+    /// Source span of the instrument name.
+    pub instrument_span: Span,
     /// `at NAME = EXPR` clauses in source order.
-    ///
-    /// When the source writes `at NAME` without `= EXPR`, the value is
-    /// synthesised as `Ident(NAME)` so the clause list is always uniform.
-    pub at_clauses: Vec<(String, Expr)>,
+    pub at_clauses: Vec<PortfolioField>,
     /// Source span of the full leg.
     pub span: Span,
 }
@@ -367,10 +378,12 @@ pub enum Item {
         /// Source span.
         span: Span,
     },
-    /// `portfolio NAME { LEGS }`
+    /// `portfolio NAME { market FIELDS  LEGS }`
     PortfolioDef {
         /// Portfolio name.
         name: String,
+        /// Fields of every `market` line, in source order.
+        market: Vec<PortfolioField>,
         /// The legs, in source order.
         legs: Vec<PortfolioLeg>,
         /// Source span.

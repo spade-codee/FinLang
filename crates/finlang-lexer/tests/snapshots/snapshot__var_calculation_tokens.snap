@@ -4,501 +4,405 @@ expression: tokens
 ---
 - node: Let
   span:
-    start: 302
-    end: 305
+    start: 295
+    end: 298
 - node:
     Ident: spot
   span:
-    start: 306
-    end: 310
+    start: 299
+    end: 303
 - node: Colon
   span:
-    start: 310
-    end: 311
+    start: 303
+    end: 304
 - node: Price
   span:
-    start: 315
-    end: 320
+    start: 308
+    end: 313
 - node: Eq
   span:
-    start: 321
-    end: 322
+    start: 314
+    end: 315
 - node:
     FloatLit: 100
   span:
-    start: 323
-    end: 328
+    start: 316
+    end: 321
 - node: Let
   span:
-    start: 329
-    end: 332
+    start: 322
+    end: 325
 - node:
     Ident: strike
   span:
-    start: 333
-    end: 339
+    start: 326
+    end: 332
 - node: Colon
   span:
-    start: 339
-    end: 340
+    start: 332
+    end: 333
 - node: Price
   span:
-    start: 342
-    end: 347
+    start: 335
+    end: 340
 - node: Eq
   span:
-    start: 348
-    end: 349
+    start: 341
+    end: 342
 - node:
     FloatLit: 100
   span:
-    start: 350
-    end: 355
+    start: 343
+    end: 348
 - node: Let
   span:
-    start: 356
-    end: 359
+    start: 349
+    end: 352
 - node:
     Ident: vol
   span:
-    start: 360
-    end: 363
+    start: 353
+    end: 356
 - node: Colon
   span:
-    start: 363
-    end: 364
+    start: 356
+    end: 357
 - node: Rate
   span:
-    start: 369
-    end: 373
+    start: 362
+    end: 366
 - node: Eq
   span:
-    start: 375
-    end: 376
+    start: 368
+    end: 369
 - node:
     FloatLit: 0.2
   span:
-    start: 377
-    end: 381
+    start: 370
+    end: 374
 - node: Let
   span:
-    start: 382
-    end: 385
+    start: 375
+    end: 378
 - node:
     Ident: r
   span:
-    start: 386
-    end: 387
+    start: 379
+    end: 380
 - node: Colon
   span:
-    start: 387
-    end: 388
+    start: 380
+    end: 381
 - node: Rate
   span:
-    start: 395
-    end: 399
+    start: 388
+    end: 392
 - node: Eq
   span:
-    start: 401
-    end: 402
+    start: 394
+    end: 395
 - node:
     FloatLit: 0.03
   span:
-    start: 403
-    end: 407
+    start: 396
+    end: 400
 - node: Let
   span:
-    start: 408
-    end: 411
+    start: 401
+    end: 404
 - node:
     Ident: t
   span:
-    start: 412
-    end: 413
+    start: 405
+    end: 406
 - node: Colon
   span:
-    start: 413
-    end: 414
+    start: 406
+    end: 407
 - node: Years
   span:
-    start: 421
-    end: 426
+    start: 414
+    end: 419
 - node: Eq
   span:
-    start: 427
-    end: 428
+    start: 420
+    end: 421
 - node:
     FloatLit: 0.25
   span:
-    start: 429
-    end: 433
+    start: 422
+    end: 426
 - node: Let
   span:
-    start: 434
-    end: 437
+    start: 427
+    end: 430
 - node:
     Ident: z_95
   span:
-    start: 438
-    end: 442
+    start: 431
+    end: 435
 - node: Colon
   span:
-    start: 442
-    end: 443
+    start: 435
+    end: 436
 - node: Rate
   span:
-    start: 447
-    end: 451
+    start: 440
+    end: 444
 - node: Eq
   span:
-    start: 453
-    end: 454
+    start: 446
+    end: 447
 - node:
     FloatLit: 1.645
   span:
-    start: 455
-    end: 460
+    start: 448
+    end: 453
 - node: Let
   span:
-    start: 462
-    end: 465
+    start: 455
+    end: 458
 - node:
     Ident: delta
   span:
-    start: 466
-    end: 471
+    start: 459
+    end: 464
 - node: Colon
   span:
-    start: 471
-    end: 472
+    start: 464
+    end: 465
 - node: Rate
   span:
-    start: 475
-    end: 479
+    start: 468
+    end: 472
 - node: Eq
   span:
-    start: 481
-    end: 482
+    start: 474
+    end: 475
 - node:
     Ident: bs_delta
   span:
-    start: 483
-    end: 491
+    start: 476
+    end: 484
 - node: LParen
   span:
-    start: 491
-    end: 492
+    start: 484
+    end: 485
 - node:
     Ident: spot
   span:
-    start: 492
-    end: 496
+    start: 485
+    end: 489
 - node: Comma
   span:
-    start: 496
-    end: 497
+    start: 489
+    end: 490
 - node:
     Ident: strike
   span:
-    start: 498
-    end: 504
+    start: 491
+    end: 497
 - node: Comma
   span:
-    start: 504
-    end: 505
+    start: 497
+    end: 498
 - node:
     Ident: vol
   span:
-    start: 506
-    end: 509
+    start: 499
+    end: 502
 - node: Comma
   span:
-    start: 509
-    end: 510
+    start: 502
+    end: 503
 - node:
     Ident: r
   span:
-    start: 511
-    end: 512
+    start: 504
+    end: 505
 - node: Comma
   span:
-    start: 512
-    end: 513
+    start: 505
+    end: 506
 - node:
     Ident: t
   span:
-    start: 514
-    end: 515
+    start: 507
+    end: 508
 - node: Comma
   span:
-    start: 515
-    end: 516
+    start: 508
+    end: 509
 - node: Call
   span:
-    start: 517
-    end: 521
+    start: 510
+    end: 514
 - node: RParen
   span:
-    start: 521
-    end: 522
+    start: 514
+    end: 515
 - node: Let
   span:
-    start: 583
-    end: 586
+    start: 576
+    end: 579
 - node:
     Ident: sqrt_one_day
   span:
-    start: 587
-    end: 599
+    start: 580
+    end: 592
 - node: Colon
+  span:
+    start: 592
+    end: 593
+- node: Rate
+  span:
+    start: 594
+    end: 598
+- node: Eq
   span:
     start: 599
     end: 600
-- node: Rate
-  span:
-    start: 601
-    end: 605
-- node: Eq
-  span:
-    start: 606
-    end: 607
 - node:
     FloatLit: 0.06299407883487121
   span:
-    start: 608
-    end: 627
+    start: 601
+    end: 620
 - node: Let
   span:
-    start: 688
-    end: 691
+    start: 681
+    end: 684
 - node:
     Ident: position
   span:
-    start: 692
-    end: 700
+    start: 685
+    end: 693
 - node: Colon
   span:
-    start: 700
-    end: 701
+    start: 693
+    end: 694
 - node: Notional
   span:
-    start: 702
-    end: 710
+    start: 695
+    end: 703
 - node: Eq
   span:
-    start: 711
-    end: 712
+    start: 704
+    end: 705
 - node:
     FloatLit: 1000
   span:
-    start: 713
-    end: 719
+    start: 706
+    end: 712
 - node: As
   span:
-    start: 720
-    end: 722
+    start: 713
+    end: 715
 - node: Notional
   span:
-    start: 723
-    end: 731
+    start: 716
+    end: 724
 - node: Let
   span:
-    start: 732
-    end: 735
+    start: 725
+    end: 728
 - node:
     Ident: move_size
   span:
-    start: 736
-    end: 745
+    start: 729
+    end: 738
 - node: Colon
   span:
-    start: 745
-    end: 746
+    start: 738
+    end: 739
 - node: Rate
   span:
-    start: 747
-    end: 751
+    start: 740
+    end: 744
 - node: Eq
   span:
-    start: 755
-    end: 756
+    start: 748
+    end: 749
 - node:
     Ident: vol
   span:
-    start: 757
-    end: 760
+    start: 750
+    end: 753
 - node: Star
   span:
-    start: 761
-    end: 762
+    start: 754
+    end: 755
 - node:
     Ident: sqrt_one_day
   span:
-    start: 763
-    end: 775
+    start: 756
+    end: 768
 - node: Star
   span:
-    start: 776
-    end: 777
+    start: 769
+    end: 770
 - node:
     Ident: z_95
   span:
-    start: 778
-    end: 782
+    start: 771
+    end: 775
 - node: Let
   span:
-    start: 783
-    end: 786
+    start: 776
+    end: 779
 - node:
     Ident: var_95
   span:
-    start: 787
-    end: 793
+    start: 780
+    end: 786
 - node: Colon
   span:
-    start: 793
-    end: 794
+    start: 786
+    end: 787
 - node: Price
   span:
-    start: 798
-    end: 803
+    start: 791
+    end: 796
 - node: Eq
   span:
-    start: 806
-    end: 807
+    start: 799
+    end: 800
 - node: LParen
   span:
-    start: 808
-    end: 809
+    start: 801
+    end: 802
 - node:
     Ident: position
   span:
-    start: 809
-    end: 817
+    start: 802
+    end: 810
 - node: Star
   span:
-    start: 818
-    end: 819
+    start: 811
+    end: 812
 - node:
     Ident: delta
   span:
-    start: 820
-    end: 825
+    start: 813
+    end: 818
 - node: RParen
   span:
-    start: 825
-    end: 826
+    start: 818
+    end: 819
 - node: Star
   span:
-    start: 827
-    end: 828
+    start: 820
+    end: 821
 - node:
     Ident: move_size
   span:
-    start: 829
-    end: 838
-- node: Portfolio
-  span:
-    start: 840
-    end: 849
-- node:
-    Ident: HedgedBook
-  span:
-    start: 850
-    end: 860
-- node: LBrace
-  span:
-    start: 861
-    end: 862
-- node: Long
-  span:
-    start: 865
-    end: 869
-- node:
-    FloatLit: 1000
-  span:
-    start: 871
-    end: 877
-- node: As
-  span:
-    start: 878
-    end: 880
-- node: Notional
-  span:
-    start: 881
-    end: 889
-- node:
-    Ident: calls
-  span:
-    start: 891
-    end: 896
-- node: At
-  span:
-    start: 903
-    end: 905
-- node:
-    Ident: strike
-  span:
-    start: 906
-    end: 912
-- node: Eq
-  span:
-    start: 913
-    end: 914
-- node:
-    FloatLit: 100
-  span:
-    start: 915
-    end: 920
-- node: As
-  span:
-    start: 921
-    end: 923
-- node: Price
-  span:
-    start: 924
-    end: 929
-- node: Short
-  span:
-    start: 932
-    end: 937
-- node:
-    FloatLit: 500
-  span:
-    start: 939
-    end: 944
-- node: As
-  span:
-    start: 945
-    end: 947
-- node: Notional
-  span:
-    start: 948
-    end: 956
-- node:
-    Ident: underlying
-  span:
-    start: 958
-    end: 968
-- node: At
-  span:
-    start: 970
-    end: 972
-- node:
-    Ident: spot
-  span:
-    start: 973
-    end: 977
-- node: RBrace
-  span:
-    start: 978
-    end: 979
+    start: 822
+    end: 831
 - node:
     Ident: var_95
   span:
-    start: 981
-    end: 987
+    start: 833
+    end: 839
 - node: Eof
   span:
-    start: 988
-    end: 988
+    start: 840
+    end: 840

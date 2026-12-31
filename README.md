@@ -129,6 +129,38 @@ FinLang semantics).
 - All numerics are routed through `libm` (`exp`, `log`, `sqrt`, `erf`,
   `pow`) so results are bit-reproducible across host platforms.
 
+## Portfolios
+
+A `portfolio` prices several positions on one underlying together. The `market`
+line is shared by every leg:
+
+```text
+portfolio Book {
+  market spot = 100.0, vol = 0.20, rate = 0.05
+
+  long  10 call  at strike = 105.0 at expiry = 0.5
+  short  5 put   at strike = 95.0  at expiry = 0.5
+  short  4 stock
+}
+
+value(Book)        // -366.819119
+```
+
+| Metric                                      | Returns | Meaning                                  |
+| ------------------------------------------- | ------- | ---------------------------------------- |
+| `value(Book)`                               | `price` | Total value.                             |
+| `delta(Book)`, `gamma(Book)`                | `rate`  | First and second sensitivity to spot.    |
+| `vega(Book)`, `theta(Book)`, `rho(Book)`    | `price` | Sensitivity to vol, time (per year), rate. |
+| `var(Book, 0.95)`                           | `price` | One-day value at risk at that confidence. |
+
+- Instruments are `call`, `put` and `stock`. Sizes are plain counts.
+- `market` accepts `spot`, `vol`, `rate` and `expiry`. An option leg sets
+  `strike`, and can override `expiry`, `vol` or `rate` with `at`.
+- Missing, misspelled, repeated or wrongly dimensioned fields are compile
+  errors. Metrics can only be called at the top level, not inside a `fn`.
+- `var` is delta-normal: `|delta| × spot × market vol × √(1/252) × z`. It
+  ignores gamma, so it understates the risk of books that are short options.
+
 ## Runtime errors
 
 `finlang run` and the REPL report these instead of printing a number, and
@@ -138,9 +170,6 @@ FinLang semantics).
 - a `NaN` or infinite final result
 - integer division by zero, or a float that does not fit in an `int`
 - recursion that goes too deep
-
-`portfolio` blocks are type-checked but **not priced yet**; the CLI prints a
-warning when a program contains one.
 
 ## Tooling
 
@@ -243,6 +272,7 @@ numerical output matches the safe-Rust reference to within `1e-9`.
 | `examples/option_pricing.fin`  | Black-Scholes call + first-order Greeks.      |
 | `examples/bond_portfolio.fin`  | Multi-bond PV with explicit dimensional math. |
 | `examples/var_calculation.fin` | One-day delta-normal VaR.                     |
+| `examples/option_book.fin`     | A `portfolio` with its value, delta and VaR.  |
 
 ## Project layout
 
