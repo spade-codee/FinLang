@@ -17,6 +17,12 @@
 
 ### Fixed
 
+- Compiled code is freed when the last program using it is dropped. Every
+  compile used to leak, so a long-lived process eventually could not compile,
+  and `cargo bench` could not finish on Linux.
+- The README's "30–60× faster than Python" was never measured. It is replaced
+  by figures from the new `benches/compare_python.py`.
+- The reference values in `option_pricing.fin` are corrected.
 - A program ending in a `let` whose type differs from its last expression no
   longer fails with an internal error.
 

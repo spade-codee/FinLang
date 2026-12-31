@@ -1,7 +1,8 @@
 # FinLang benchmarks
 
-Throughput measurements for the FinLang JIT compared against a hand-written
-safe-Rust baseline that calls the same `finlang-stdlib` primitives directly.
+Throughput measurements for the FinLang JIT, compared against a hand-written
+safe-Rust baseline that calls the same `finlang-stdlib` primitives directly,
+and against Python and NumPy.
 
 ## Running
 
@@ -26,19 +27,42 @@ HTML reports land in `target/criterion/report/index.html`.
 
 ## Reference numbers
 
-Captured on Windows 11 x86-64 (Cranelift 0.111, fast-run profile,
-`--measurement-time 2 --sample-size 20`).  Treat them as order-of-magnitude
-reference points; absolute numbers will move with CPU / clock / build flags.
+Captured on a Linux x86-64 VM (Intel Xeon 2.3 GHz, 2 cores, Cranelift 0.111)
+with the default Criterion profile. Treat them as order-of-magnitude reference
+points; `full_compile` in particular varied by about 40% between runs.
 
-| Bench                                  | Median       | Throughput      |
-|----------------------------------------|--------------|-----------------|
-| `jit_run/option_pricing`               | ≈ 161 ns     | ≈ 6.2 M ops/s   |
-| `jit_run/bond_portfolio`               | ≈ 1.81 µs    | ≈ 553 K ops/s   |
-| `jit_run/var_calculation`              | ≈ 31 ns      | ≈ 32 M ops/s    |
-| `full_compile/option_pricing`          | ≈ 247 µs     | one-shot        |
-| `full_compile/bond_portfolio`          | ≈ 279 µs     | one-shot        |
-| `native_baseline/option_pricing`       | ≈ 71 ns      | ≈ 14 M ops/s    |
-| `native_baseline/bond_portfolio`       | ≈ 213 ns     | ≈ 4.7 M ops/s   |
+| Bench                            | Median    |
+|----------------------------------|-----------|
+| `jit_run/call_price`             | ≈ 28 ns   |
+| `jit_run/book_value`             | ≈ 58 ns   |
+| `jit_run/option_pricing`         | ≈ 78 ns   |
+| `jit_run/bond_portfolio`         | ≈ 1.1 µs  |
+| `jit_run/var_calculation`        | ≈ 9 ns    |
+| `full_compile/call_price`        | ≈ 40–55 µs |
+| `full_compile/option_pricing`    | ≈ 88–100 µs |
+| `full_compile/bond_portfolio`    | ≈ 100 µs  |
+| `native_baseline/option_pricing` | ≈ 46 ns   |
+| `native_baseline/bond_portfolio` | ≈ 100–110 ns |
+
+## Against Python
+
+`compare_python.py` times the same calculations in Python and prints the
+tables in the README. Run it after `cargo bench`, which supplies the FinLang
+figures.
+
+* **Python** is `math.log`, `math.exp` and `math.erf` in ordinary functions. It
+  shares `d1`, `d2` and the discount factor between the price and the Greeks,
+  while FinLang recomputes them in each stdlib call. That favours Python.
+* **NumPy, one at a time** passes scalars to NumPy with SciPy's `ndtr`. NumPy
+  is not built for this; it is shown because people do it.
+* **NumPy, batch** prices a whole array of spots in one call. FinLang has no
+  equivalent.
+* The first table re-runs one compiled program. FinLang programs cannot take
+  inputs at run time, so its figures say nothing about pricing new inputs;
+  the second table, which recompiles each time, does.
+
+Earlier versions of this file claimed 30×–60× over Python. That came from an
+assumed Python time of 5–10 µs, not a measurement, and it was wrong.
 
 ### Interpretation
 
@@ -49,11 +73,7 @@ reference points; absolute numbers will move with CPU / clock / build flags.
   the two up against each other is a fair comparison of compiler
   overhead given identical inlining decisions; treat the absolute ratios
   as upper bounds on per-call overhead, not as a quality of optimisation.
-* For the typical "Python with NumPy" reference point of ≈ 5–10 µs per
-  Black-Scholes call, the FinLang JIT at ≈ 160 ns is roughly **30×–60×**
-  faster end-to-end — the target the project was originally specified
-  against.
-* `full_compile` is the slow path, ≈ 250 µs to lex, parse, typecheck,
+* `full_compile` is the slow path, tens of microseconds to lex, parse, typecheck,
   lower, optimise, and JIT a small program from source.  Once compiled,
   re-running the program is in the nanosecond range, so the amortised
   cost per evaluation drops sharply over a long-running session.

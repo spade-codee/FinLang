@@ -235,35 +235,42 @@ cargo clippy  --workspace --no-deps --tests --benches -- -D warnings
 cargo test    --workspace
 ```
 
-All crates use `#![forbid(unsafe_code)]` except `finlang-codegen`, which
-contains exactly one narrowly-scoped `unsafe` block per supported return
-type (`f64`, `i64`, `i8`) where Cranelift hands us a raw `*const u8`
-function pointer that must be `transmute`d before invocation. Every
-`unsafe` block carries a `// SAFETY:` comment.
+All crates use `#![forbid(unsafe_code)]` except two. `finlang-stdlib` needs an
+exception only for its `#[no_mangle]` attributes. `finlang-codegen` has one
+`unsafe` block per supported return type (`f64`, `i64`, `i8`), where the raw
+function pointer from Cranelift is `transmute`d before the call, and one that
+frees the compiled code. Every `unsafe` block carries a `// SAFETY:` comment.
 
 ## Benchmarks
 
-Captured on Windows 11 x86-64 (Cranelift 0.111). Full details and
-methodology in [`benches/BENCHMARKS.md`](benches/BENCHMARKS.md).
+FinLang against Python on the same machine (Linux VM, Xeon 2.3 GHz, Python
+3.13, NumPy 2.5). Each row does the same work and gives the same answer.
 
-| Bench                            | Median    | Throughput    |
-| -------------------------------- | --------- | ------------- |
-| `jit_run/option_pricing`         | ≈ 161 ns  | ≈ 6.2 M ops/s |
-| `jit_run/var_calculation`        | ≈ 31 ns   | ≈ 32 M ops/s  |
-| `jit_run/bond_portfolio`         | ≈ 1.81 µs | ≈ 553 K ops/s |
-| `full_compile/option_pricing`    | ≈ 247 µs  | one-shot      |
-| `native_baseline/option_pricing` | ≈ 71 ns   | ≈ 14 M ops/s  |
+**Re-running a compiled program:**
 
-For the typical "Python + NumPy" reference of ≈ 5–10 µs per
-Black-Scholes evaluation, FinLang's JIT at ≈ 160 ns is roughly
-**30×–60× faster** end-to-end.
+| Work                  | FinLang | Python      | NumPy, one at a time |
+| --------------------- | ------- | ----------- | -------------------- |
+| Call price            | 28 ns   | 231 ns (8×) | 678 ns (25×)         |
+| Call price + 3 Greeks | 78 ns   | 338 ns (4×) | 998 ns (13×)         |
+| Three-leg book value  | 58 ns   | 533 ns (9×) | 1,564 ns (27×)       |
+
+**Starting up, pricing one call and exiting:** `finlang run` takes 1.6 ms,
+`python3` 11 ms, and `python3` with NumPy and SciPy 215 ms.
+
+**Where FinLang is slower:** a program's inputs are compiled into it, so new
+inputs mean recompiling, which takes about 40–50 µs for one call price.
+Python takes 0.23 µs, and NumPy about 0.015 µs per option in batches of 1,000.
+Use NumPy to price many different options.
 
 ```sh
+cargo build --release
 cargo bench --bench portfolio_bench
+python3 benches/compare_python.py
 ```
 
-A sanity check at the top of every Criterion run asserts the JIT's
-numerical output matches the safe-Rust reference to within `1e-9`.
+Method and full figures: [`benches/BENCHMARKS.md`](benches/BENCHMARKS.md). The
+benchmark first checks that the JIT matches the safe-Rust reference to `1e-9`,
+and the script checks that Python and FinLang agree.
 
 ## Examples
 
@@ -282,6 +289,7 @@ numerical output matches the safe-Rust reference to within `1e-9`.
 ├── README.md               this file
 ├── benches/
 │   ├── portfolio_bench.rs  Criterion benchmark
+│   ├── compare_python.py   FinLang against Python and NumPy
 │   └── BENCHMARKS.md       methodology + reference numbers
 ├── crates/
 │   ├── finlang-lexer/

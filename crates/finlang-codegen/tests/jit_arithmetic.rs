@@ -235,3 +235,44 @@ fn jit_i64_add() {
     let result = jit.run();
     assert_eq!(result, ScalarValue::I64(123));
 }
+
+// ── Code memory ───────────────────────────────────────────────────────────────
+
+#[test]
+fn a_program_outlives_its_engine() {
+    let ir = common::compile_source("let p: price = 2.5\np + p");
+    let program = JitEngine::new()
+        .expect("engine")
+        .compile(&ir)
+        .expect("compile");
+    // The engine is gone; churn the allocator so stale code would be noticed.
+    for _ in 0..20 {
+        let other = common::compile_source("1.0 as price");
+        let _ = JitEngine::new()
+            .expect("engine")
+            .compile(&other)
+            .expect("compile");
+    }
+    assert_eq!(program.run(), ScalarValue::F64(5.0));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn dropped_programs_free_their_code() {
+    let mappings = || {
+        std::fs::read_to_string("/proc/self/maps")
+            .expect("maps")
+            .lines()
+            .count()
+    };
+    let ir = common::compile_source("1.0 as price");
+    let before = mappings();
+    for _ in 0..500 {
+        let _ = JitEngine::new()
+            .expect("engine")
+            .compile(&ir)
+            .expect("compile");
+    }
+    let grown = mappings().saturating_sub(before);
+    assert!(grown < 100, "500 compiles left {grown} extra mappings");
+}
