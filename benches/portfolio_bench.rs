@@ -29,6 +29,19 @@ use finlang_types::check;
 const OPTION_PRICING: &str = include_str!("../examples/option_pricing.fin");
 const BOND_PORTFOLIO: &str = include_str!("../examples/bond_portfolio.fin");
 const VAR_CALCULATION: &str = include_str!("../examples/var_calculation.fin");
+const OPTION_BOOK: &str = include_str!("../examples/option_book.fin");
+
+/// One Black-Scholes price and nothing else, for `compare_python.py`.
+const CALL_PRICE: &str = "black_scholes(105.0 as price, 100.0 as price, 0.20, 0.05, 0.5, Call)";
+
+/// The example book without the delta and VaR it also computes.
+fn book_value_source() -> String {
+    OPTION_BOOK
+        .lines()
+        .filter(|line| !line.starts_with("let "))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
 
 // ── Pipeline helper ────────────────────────────────────────────────────────────
 
@@ -64,6 +77,16 @@ fn bench_jit_run(c: &mut Criterion) {
     let mut group = c.benchmark_group("jit_run");
     group.throughput(Throughput::Elements(1));
 
+    let (_engine_c, prog_c) = jit(&build_ir(CALL_PRICE));
+    group.bench_function("call_price", |b| {
+        b.iter(|| black_box(prog_c.run()));
+    });
+
+    let (_engine_k, prog_k) = jit(&build_ir(&book_value_source()));
+    group.bench_function("book_value", |b| {
+        b.iter(|| black_box(prog_k.run()));
+    });
+
     let (_engine_o, prog_o) = jit(&build_ir(OPTION_PRICING));
     group.bench_function("option_pricing", |b| {
         b.iter(|| black_box(prog_o.run()));
@@ -87,6 +110,14 @@ fn bench_jit_run(c: &mut Criterion) {
 fn bench_full_compile(c: &mut Criterion) {
     let mut group = c.benchmark_group("full_compile");
     group.sample_size(20); // JIT setup dominates; fewer samples is fine
+
+    group.bench_function("call_price", |b| {
+        b.iter(|| {
+            let ir = build_ir(CALL_PRICE);
+            let (_engine, prog) = jit(&ir);
+            black_box(prog.run());
+        });
+    });
 
     group.bench_function("option_pricing", |b| {
         b.iter(|| {

@@ -1,12 +1,12 @@
 // option_pricing.fin
 //
 // Prices a single European call using Black-Scholes and reports the
-// first-order Greeks. Reference values (computed with QuantLib):
+// first-order Greeks. Reference values (textbook Black-Scholes):
 //
-//   call_price = 7.965567
-//   delta      = 0.636831
-//   gamma      = 0.018762
-//   vega       = 18.762327
+//   call_price = 10.201258
+//   delta      =  0.723237
+//   gamma      =  0.022541
+//   vega       = 24.851757
 //
 // Integration test asserts these to 4 decimal places.
 

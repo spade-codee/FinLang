@@ -13,13 +13,13 @@ expression: result.items
                 105.0,
             ),
             Span {
-                start: 351,
-                end: 356,
+                start: 354,
+                end: 359,
             },
         ),
         span: Span {
-            start: 331,
-            end: 356,
+            start: 334,
+            end: 359,
         },
     },
     LetDecl {
@@ -32,13 +32,13 @@ expression: result.items
                 100.0,
             ),
             Span {
-                start: 377,
-                end: 382,
+                start: 380,
+                end: 385,
             },
         ),
         span: Span {
-            start: 357,
-            end: 382,
+            start: 360,
+            end: 385,
         },
     },
     LetDecl {
@@ -51,13 +51,13 @@ expression: result.items
                 0.2,
             ),
             Span {
-                start: 403,
-                end: 407,
+                start: 406,
+                end: 410,
             },
         ),
         span: Span {
-            start: 383,
-            end: 407,
+            start: 386,
+            end: 410,
         },
     },
     LetDecl {
@@ -70,13 +70,13 @@ expression: result.items
                 0.05,
             ),
             Span {
-                start: 428,
-                end: 432,
+                start: 431,
+                end: 435,
             },
         ),
         span: Span {
-            start: 408,
-            end: 432,
+            start: 411,
+            end: 435,
         },
     },
     LetDecl {
@@ -89,13 +89,13 @@ expression: result.items
                 0.5,
             ),
             Span {
-                start: 453,
-                end: 456,
+                start: 456,
+                end: 459,
             },
         ),
         span: Span {
-            start: 433,
-            end: 456,
+            start: 436,
+            end: 459,
         },
     },
     LetDecl {
@@ -109,54 +109,54 @@ expression: result.items
                 Ident(
                     "spot",
                     Span {
-                        start: 496,
-                        end: 500,
+                        start: 499,
+                        end: 503,
                     },
                 ),
                 Ident(
                     "strike",
                     Span {
-                        start: 502,
-                        end: 508,
+                        start: 505,
+                        end: 511,
                     },
                 ),
                 Ident(
                     "vol",
                     Span {
-                        start: 510,
-                        end: 513,
+                        start: 513,
+                        end: 516,
                     },
                 ),
                 Ident(
                     "r",
                     Span {
-                        start: 515,
-                        end: 516,
+                        start: 518,
+                        end: 519,
                     },
                 ),
                 Ident(
                     "t",
                     Span {
-                        start: 518,
-                        end: 519,
+                        start: 521,
+                        end: 522,
                     },
                 ),
                 Literal(
                     Call,
                     Span {
-                        start: 521,
-                        end: 525,
+                        start: 524,
+                        end: 528,
                     },
                 ),
             ],
             span: Span {
-                start: 482,
-                end: 526,
+                start: 485,
+                end: 529,
             },
         },
         span: Span {
-            start: 458,
-            end: 526,
+            start: 461,
+            end: 529,
         },
     },
     LetDecl {
@@ -170,54 +170,54 @@ expression: result.items
                 Ident(
                     "spot",
                     Span {
-                        start: 560,
-                        end: 564,
+                        start: 563,
+                        end: 567,
                     },
                 ),
                 Ident(
                     "strike",
                     Span {
-                        start: 566,
-                        end: 572,
+                        start: 569,
+                        end: 575,
                     },
                 ),
                 Ident(
                     "vol",
                     Span {
-                        start: 574,
-                        end: 577,
+                        start: 577,
+                        end: 580,
                     },
                 ),
                 Ident(
                     "r",
                     Span {
-                        start: 579,
-                        end: 580,
+                        start: 582,
+                        end: 583,
                     },
                 ),
                 Ident(
                     "t",
                     Span {
-                        start: 582,
-                        end: 583,
+                        start: 585,
+                        end: 586,
                     },
                 ),
                 Literal(
                     Call,
                     Span {
-                        start: 585,
-                        end: 589,
+                        start: 588,
+                        end: 592,
                     },
                 ),
             ],
             span: Span {
-                start: 551,
-                end: 590,
+                start: 554,
+                end: 593,
             },
         },
         span: Span {
-            start: 527,
-            end: 590,
+            start: 530,
+            end: 593,
         },
     },
     LetDecl {
@@ -231,47 +231,47 @@ expression: result.items
                 Ident(
                     "spot",
                     Span {
-                        start: 624,
-                        end: 628,
+                        start: 627,
+                        end: 631,
                     },
                 ),
                 Ident(
                     "strike",
                     Span {
-                        start: 630,
-                        end: 636,
+                        start: 633,
+                        end: 639,
                     },
                 ),
                 Ident(
                     "vol",
                     Span {
-                        start: 638,
-                        end: 641,
+                        start: 641,
+                        end: 644,
                     },
                 ),
                 Ident(
                     "r",
                     Span {
-                        start: 643,
-                        end: 644,
+                        start: 646,
+                        end: 647,
                     },
                 ),
                 Ident(
                     "t",
                     Span {
-                        start: 646,
-                        end: 647,
+                        start: 649,
+                        end: 650,
                     },
                 ),
             ],
             span: Span {
-                start: 615,
-                end: 648,
+                start: 618,
+                end: 651,
             },
         },
         span: Span {
-            start: 591,
-            end: 648,
+            start: 594,
+            end: 651,
         },
     },
     LetDecl {
@@ -285,60 +285,60 @@ expression: result.items
                 Ident(
                     "spot",
                     Span {
-                        start: 681,
-                        end: 685,
+                        start: 684,
+                        end: 688,
                     },
                 ),
                 Ident(
                     "strike",
                     Span {
-                        start: 687,
-                        end: 693,
+                        start: 690,
+                        end: 696,
                     },
                 ),
                 Ident(
                     "vol",
                     Span {
-                        start: 695,
-                        end: 698,
+                        start: 698,
+                        end: 701,
                     },
                 ),
                 Ident(
                     "r",
                     Span {
-                        start: 700,
-                        end: 701,
+                        start: 703,
+                        end: 704,
                     },
                 ),
                 Ident(
                     "t",
                     Span {
-                        start: 703,
-                        end: 704,
+                        start: 706,
+                        end: 707,
                     },
                 ),
             ],
             span: Span {
-                start: 673,
-                end: 705,
+                start: 676,
+                end: 708,
             },
         },
         span: Span {
-            start: 649,
-            end: 705,
+            start: 652,
+            end: 708,
         },
     },
     ExprItem(
         Ident(
             "call_price",
             Span {
-                start: 707,
-                end: 717,
+                start: 710,
+                end: 720,
             },
         ),
         Span {
-            start: 707,
-            end: 717,
+            start: 710,
+            end: 720,
         },
     ),
 ]

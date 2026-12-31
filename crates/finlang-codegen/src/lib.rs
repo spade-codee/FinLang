@@ -18,7 +18,8 @@
 //! This crate uses `#![deny(unsafe_code)]` at the root.  One narrow exception
 //! exists in [`jit`]: after Cranelift finalises a function it gives back a raw
 //! `*const u8` code pointer, and we must `transmute` that pointer to a typed
-//! function pointer before calling it.  That single `unsafe` block is annotated
+//! function pointer before calling it, then free the code once no program can
+//! run it.  Each of those `unsafe` blocks is annotated
 //! with a `// SAFETY:` comment explaining why the transmute is sound.  No other
 //! unsafe code exists anywhere in this crate.
 //!
